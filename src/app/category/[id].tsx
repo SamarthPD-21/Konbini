@@ -1,9 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import ProductCard from '@/components/ProductCard';
 import { K } from '@/constants/konbini';
 import { categories } from '@/data/categories';
+import { products, type Product } from '@/data/products';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -11,20 +13,36 @@ export default function CategoryScreen() {
 
   // find returns the single matching shelf, or undefined for an unknown id.
   const category = categories.find((item) => item.id === id);
+  // filter returns every product that lives on this shelf (possibly none).
+  const categoryProducts = products.filter((product) => product.categoryId === id);
+
+  // Placeholder only: there is no cart state yet.
+  const handleAdd = (product: Product) => {
+    Alert.alert('カート · Cart coming soon', `${product.name} will be addable to your cart soon, senpai!`);
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
       {category ? (
-        <View style={styles.center}>
-          <Text style={styles.kanji}>{category.kanji}</Text>
-          <Text style={styles.heading}>{category.name}</Text>
-          <Text style={styles.meta}>Shelf #{category.id}</Text>
-          <Text style={styles.body}>
-            Products are being stacked onto this shelf. They arrive in the next update, senpai!
-          </Text>
-        </View>
+        <ScrollView contentContainerStyle={styles.listContent}>
+          <View style={styles.listHeader}>
+            <Text style={styles.headerKanji}>{category.kanji}</Text>
+            <View style={styles.headerText}>
+              <Text style={styles.listTitle}>{category.name}</Text>
+              <Text style={styles.meta}>{categoryProducts.length} items on this shelf</Text>
+            </View>
+          </View>
+
+          <View style={styles.grid}>
+            {categoryProducts.map((product) => (
+              <View key={product.id} style={styles.gridItem}>
+                <ProductCard product={product} onAdd={handleAdd} />
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       ) : (
         <View style={styles.center}>
           <Text style={styles.kanji}>迷子</Text>
@@ -45,6 +63,43 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: K.washi,
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  headerKanji: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: K.paper,
+    backgroundColor: K.vermilion,
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginRight: 12,
+  },
+  headerText: {
+    flex: 1,
+  },
+  listTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: K.ink,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -6,
+  },
+  gridItem: {
+    width: '50%',
+    padding: 6,
   },
   center: {
     flex: 1,

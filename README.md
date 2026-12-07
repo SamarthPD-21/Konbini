@@ -38,3 +38,10 @@ npx expo start      # press a (Android), i (iOS) or w (web), or scan the QR in E
 - `useLocalSearchParams<{ id: string }>()` + `categories.find(...)`; header title is `category?.name ?? 'Category'`
 - `/category/999` shows a **迷子 "Category not found"** screen with a back button (falls back to Home on a cold deep link)
 - Explore tab rewritten as a Konbini store guide (hours, how to browse, glossary)
+
+## Milestone 4: Product data + reusable ProductCard
+- `src/data/products.ts` exports `Product { id, categoryId, name, price: number, quantity, image }` and **19 products** (3–4 per shelf); every `categoryId` matches a real `Category.id`
+- `src/components/ProductCard.tsx` takes `product: Product` and `onAdd: (product: Product) => void`; shows illustration, 2-line name, pack size and `₹` price (added in the UI, not stored in data)
+- Category screen: `products.filter(p => p.categoryId === id)` rendered with `ScrollView` + `map` and `key={product.id}`
+- **ADD** shows a product-specific "Cart coming soon" `Alert`; there's no cart state
+- Unknown category handling unchanged
