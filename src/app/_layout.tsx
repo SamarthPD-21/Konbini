@@ -1,7 +1,7 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import KatanaIntro from '@/components/KatanaIntro';
 import { K } from '@/constants/konbini';
 
 SplashScreen.preventAutoHideAsync();
@@ -10,7 +10,6 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <ThemeProvider value={DefaultTheme}>
-      <AnimatedSplashOverlay />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: K.sumi },
@@ -21,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="category/[id]" options={{ title: 'Category' }} />
       </Stack>
+      <KatanaIntro />
     </ThemeProvider>
   );
 }

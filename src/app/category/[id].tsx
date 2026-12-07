@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import KatanaSlash from '@/components/KatanaSlash';
 import ProductCard from '@/components/ProductCard';
 import { K } from '@/constants/konbini';
 import { categories } from '@/data/categories';
@@ -26,23 +27,40 @@ export default function CategoryScreen() {
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
       {category ? (
-        <ScrollView contentContainerStyle={styles.listContent}>
-          <View style={styles.listHeader}>
-            <Text style={styles.headerKanji}>{category.kanji}</Text>
-            <View style={styles.headerText}>
-              <Text style={styles.listTitle}>{category.name}</Text>
-              <Text style={styles.meta}>{categoryProducts.length} items on this shelf</Text>
+        <FlatList
+          data={categoryProducts}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          renderItem={({ item }) => (
+            <View style={styles.gridItem}>
+              <ProductCard product={item} onAdd={handleAdd} />
             </View>
-          </View>
-
-          <View style={styles.grid}>
-            {categoryProducts.map((product) => (
-              <View key={product.id} style={styles.gridItem}>
-                <ProductCard product={product} onAdd={handleAdd} />
+          )}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              <Text style={styles.headerKanji}>{category.kanji}</Text>
+              <View style={styles.headerText}>
+                <Text style={styles.listTitle}>{category.name}</Text>
+                <Text style={styles.meta}>
+                  {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'} on this shelf
+                </Text>
               </View>
-            ))}
-          </View>
-        </ScrollView>
+              <KatanaSlash playKey={0} delay={250} angle="-4deg" />
+            </View>
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyKanji}>空</Text>
+              <Text style={styles.emptyTitle}>This shelf is empty… for now</Text>
+              <Text style={styles.body}>
+                {category.name} is a real shelf, but nothing is stocked yet. Check back soon,
+                senpai!
+              </Text>
+            </View>
+          }
+        />
       ) : (
         <View style={styles.center}>
           <Text style={styles.kanji}>迷子</Text>
@@ -72,6 +90,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
+    paddingVertical: 6,
   },
   headerKanji: {
     fontSize: 30,
@@ -92,14 +111,34 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: K.ink,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -6,
+  row: {
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
+  // Fixed width keeps a lone last card half-width instead of stretching.
   gridItem: {
-    width: '50%',
-    padding: 6,
+    width: '48.5%',
+  },
+  emptyBox: {
+    alignItems: 'center',
+    backgroundColor: K.paper,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: K.border,
+    borderRadius: 16,
+    padding: 24,
+    marginTop: 8,
+  },
+  emptyKanji: {
+    fontSize: 48,
+    fontWeight: '900',
+    color: K.gold,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: K.ink,
+    marginTop: 4,
   },
   center: {
     flex: 1,

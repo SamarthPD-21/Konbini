@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import KatanaSlash from '@/components/KatanaSlash';
+import SakuraPetals from '@/components/SakuraPetals';
 import { K } from '@/constants/konbini';
 import { categories, type Category } from '@/data/categories';
 
@@ -13,6 +15,8 @@ const NOREN = ['コ', 'ン', 'ビ', 'ニ'];
 export default function HomeScreen() {
   // Controlled search: the TextInput always shows whatever is in this state.
   const [searchQuery, setSearchQuery] = useState('');
+  // Bumping this number replays the katana slash across the sign.
+  const [slashKey, setSlashKey] = useState(0);
   const trimmedQuery = searchQuery.trim();
 
   const router = useRouter();
@@ -26,12 +30,18 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* SHOP SIGN HEADER */}
       <View style={styles.header}>
+        <SakuraPetals fall={200} />
         <View style={styles.topRow}>
-          <View style={styles.brandBlock}>
+          <Pressable
+            style={styles.brandBlock}
+            onPress={() => setSlashKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Konbini Campus. Tap for a katana slash">
             <Text style={styles.brandJp}>コンビニ・キャンパス</Text>
             <Text style={styles.brand}>KONBINI CAMPUS</Text>
             <Text style={styles.tagline}>Ready for your next class, senpai</Text>
-          </View>
+            <KatanaSlash playKey={slashKey} delay={slashKey === 0 ? 2300 : 0} />
+          </Pressable>
 
           <View style={styles.openBadge}>
             <Text style={styles.openKanji}>営業中</Text>
@@ -135,6 +145,7 @@ const styles = StyleSheet.create({
   // SHOP SIGN HEADER
   header: {
     backgroundColor: K.sumi,
+    overflow: 'hidden',
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 18,

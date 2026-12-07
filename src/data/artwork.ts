@@ -8,6 +8,7 @@ export const artwork: Record<string, ImageSourcePropType> = {
   'cat-study': require('@/assets/images/konbini/cat-study.png'),
   'cat-drinks': require('@/assets/images/konbini/cat-drinks.png'),
   'cat-dorm': require('@/assets/images/konbini/cat-dorm.png'),
+  'cat-festival': require('@/assets/images/konbini/cat-festival.png'),
 
   // products
   'p-onigiri': require('@/assets/images/konbini/p-onigiri.png'),
