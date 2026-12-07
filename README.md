@@ -21,3 +21,12 @@ npx expo start      # press a (Android), i (iOS) or w (web), or scan the QR in E
 - Search `TextInput` (uncontrolled for now)
 - `ScrollView` with "Shop by Category" title and intro text
 - All styles in `StyleSheet.create`, `SafeAreaView` for notches
+
+## Milestone 2: Interactive home + data-driven categories
+- `searchQuery` state drives a **controlled** `TextInput` (`value` + `onChangeText`)
+- ✕ clear button renders only when the input is non-empty; `探索中 · Searching for: …` preview only when `trim()` is non-empty (no filtering yet)
+- `src/data/categories.ts` exports the `Category` type and 5 konbini shelves
+- `src/components/CategoryCard.tsx`: reusable, typed `onPress(category)` callback, accessible `Pressable`
+- Home renders `categories.map(...)` with `key={category.id}` into a 2-column `flexWrap` grid
+- Tapping a shelf shows an `Alert` with that shelf's name
+- Illustrations are bundled locally (`assets/images/konbini`) and looked up by key in `src/data/artwork.ts`, with a kanji fallback tile if one is missing

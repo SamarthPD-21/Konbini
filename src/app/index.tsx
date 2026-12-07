@@ -1,12 +1,23 @@
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
 import { K } from '@/constants/konbini';
+import { categories, type Category } from '@/data/categories';
 
 // Noren curtain flaps hanging under the shop sign.
 const NOREN = ['コ', 'ン', 'ビ', 'ニ'];
 
 export default function HomeScreen() {
+  // Controlled search: the TextInput always shows whatever is in this state.
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim();
+
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert(`${category.kanji} ${category.name}`, 'This shelf opens in the next update, senpai!');
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* SHOP SIGN HEADER */}
@@ -51,15 +62,36 @@ export default function HomeScreen() {
             placeholder="Search onigiri, gel pens, matcha..."
             placeholderTextColor={K.muted}
             accessibilityLabel="Search the konbini"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCorrect={false}
+            returnKeyType="search"
           />
+          {searchQuery.length > 0 && (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              style={styles.clearButton}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search">
+              <Text style={styles.clearText}>✕</Text>
+            </Pressable>
+          )}
         </View>
+
+        {trimmedQuery.length > 0 && (
+          <Text style={styles.searchPreview}>
+            探索中 · Searching for: <Text style={styles.searchTerm}>{trimmedQuery}</Text>
+          </Text>
+        )}
       </View>
 
       {/* MAIN CONTENT */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled">
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Shop by Category</Text>
           <Text style={styles.sectionKanji}>棚</Text>
@@ -69,6 +101,14 @@ export default function HomeScreen() {
           lecture marathon, stationery for exam week, study gear, cold drinks and the
           little dorm essentials you always forget to pack.
         </Text>
+
+        <View style={styles.grid}>
+          {categories.map((category) => (
+            <View key={category.id} style={styles.gridItem}>
+              <CategoryCard category={category} onPress={handleCategoryPress} />
+            </View>
+          ))}
+        </View>
 
         <View style={styles.noticeCard}>
           <Text style={styles.noticeLabel}>本日のお知らせ · TODAY&apos;S NOTICE</Text>
@@ -218,6 +258,29 @@ const styles = StyleSheet.create({
     color: K.ink,
     paddingVertical: 0,
   },
+  clearButton: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: K.sumi,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  clearText: {
+    color: K.paper,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  searchPreview: {
+    fontSize: 13,
+    color: K.muted,
+    marginTop: 10,
+  },
+  searchTerm: {
+    color: K.vermilion,
+    fontWeight: '800',
+  },
 
   // MAIN CONTENT
   scroll: {
@@ -249,6 +312,16 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: K.muted,
     marginTop: 8,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -6,
+    marginTop: 16,
+  },
+  gridItem: {
+    width: '50%',
+    padding: 6,
   },
   noticeCard: {
     marginTop: 20,
