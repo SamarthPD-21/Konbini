@@ -30,3 +30,11 @@ npx expo start      # press a (Android), i (iOS) or w (web), or scan the QR in E
 - Home renders `categories.map(...)` with `key={category.id}` into a 2-column `flexWrap` grid
 - Tapping a shelf shows an `Alert` with that shelf's name
 - Illustrations are bundled locally (`assets/images/konbini`) and looked up by key in `src/data/artwork.ts`, with a kanji fallback tile if one is missing
+
+## Milestone 3: Category navigation
+- Root `src/app/_layout.tsx` is a **Stack** (sumi header, gold back arrow); `src/app/(tabs)/_layout.tsx` keeps the native tabs (Home + Explore)
+- One dynamic route, `src/app/category/[id].tsx`, serves every shelf
+- Home calls `router.push({ pathname: '/category/[id]', params: { id } })` inside the card's press callback
+- `useLocalSearchParams<{ id: string }>()` + `categories.find(...)`; header title is `category?.name ?? 'Category'`
+- `/category/999` shows a **迷子 "Category not found"** screen with a back button (falls back to Home on a cold deep link)
+- Explore tab rewritten as a Konbini store guide (hours, how to browse, glossary)

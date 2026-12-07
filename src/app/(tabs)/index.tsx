@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
@@ -14,8 +15,11 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
 
+  const router = useRouter();
+
+  // Every shelf opens the same dynamic screen; only the id param changes.
   const handleCategoryPress = (category: Category) => {
-    Alert.alert(`${category.kanji} ${category.name}`, 'This shelf opens in the next update, senpai!');
+    router.push({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (
