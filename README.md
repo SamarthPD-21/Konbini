@@ -347,3 +347,30 @@ the two catalogue tables and no write privilege. RLS shows every shelf and only 
 | Back → Stationery again | badge still 3 |
 | Fresh launch | empty basket, no context error on any shelf |
 | Same name, different id | verified in A14 once rows are visible |
+
+## Milestone 12: ADD becomes a quantity selector
+
+- `ProductCard` reads `getProductCount(product.id)` from the context. At **0** it renders `ADD`, otherwise
+  `− count +`. There is no second local count state in the card, so it can't drift from the basket.
+- `decrementQuantity(id)`: `map` subtracts one, then `filter(count > 0)` drops a row that hits zero.
+  An unknown id matches nothing, so the basket comes back unchanged.
+- The basket logic lives in pure functions (`src/context/cart-ops.ts`) that the provider calls inside **functional**
+  `setCartItems(prev => …)` updates, so rapid taps always build on the latest basket.
+- Buttons have labels such as *"Increase Ramune Marble Soda quantity"* plus `hitSlop` for small cards.
+
+**Unit tests**: `npm test` (Node's built-in runner, `tests/cart-ops.test.ts`):
+
+```text
+✔ adding the same product twice keeps ONE row with count 2
+✔ same display name but different id gives two independent rows
+✔ ADD → 1 → + → 2 → − → 1 → − → removed
+✔ decrementing an unknown id is a no-op for other rows
+✔ operations never mutate the previous basket
+ℹ pass 5  ℹ fail 0
+```
+
+| UI case (observed in Expo web) | Result |
+|---|---|
+| ADD → + → − → − on Ramune | `ADD` → `1` → `2` → `1` → `ADD` ([screenshot](docs/screenshots/a12-stepper.png)) |
+| ADD, then 5 taps on + in the same tick | count **6**, badge 6 ([screenshot](docs/screenshots/a12-rapid-taps.png)) |
+| Back → reopen Bottles & Drinks | stepper still shows 6 |

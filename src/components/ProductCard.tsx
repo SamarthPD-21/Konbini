@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { K } from '@/constants/konbini';
+import { useCart } from '@/context/CartContext';
 import type { Product } from '@/types/product';
 
 type ProductCardProps = {
   product: Product;
-  onAdd: (product: Product) => void;
 };
 
-export default function ProductCard({ product, onAdd }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
+  // Read straight from the shared basket; there is no local count state to drift out of sync.
+  const { addToCart, decrementQuantity, getProductCount } = useCart();
+  const count = getProductCount(product.id);
   // Remote images can fail on a flaky network; fall back to a 品 (goods) tile.
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = product.image.length > 0 && !imageFailed;
@@ -39,15 +42,40 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
 
       <View style={styles.bottomRow}>
         <Text style={styles.price}>₹{product.price}</Text>
-        <Pressable
-          style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
-          onPress={() => onAdd(product)}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${product.name} to cart`}>
-          {({ pressed }) => (
-            <Text style={[styles.addText, pressed && styles.addTextPressed]}>ADD</Text>
-          )}
-        </Pressable>
+        {count === 0 ? (
+          <Pressable
+            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+            onPress={() => addToCart(product)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name} to cart`}>
+            {({ pressed }) => (
+              <Text style={[styles.addText, pressed && styles.addTextPressed]}>ADD</Text>
+            )}
+          </Pressable>
+        ) : (
+          <View style={styles.stepper}>
+            <Pressable
+              style={({ pressed }) => [styles.stepButton, pressed && styles.stepPressed]}
+              onPress={() => decrementQuantity(product.id)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Decrease ${product.name} quantity`}>
+              <Text style={styles.stepText}>−</Text>
+            </Pressable>
+            <Text style={styles.countText} accessibilityLabel={`${count} ${product.name} in cart`}>
+              {count}
+            </Text>
+            <Pressable
+              style={({ pressed }) => [styles.stepButton, pressed && styles.stepPressed]}
+              onPress={() => addToCart(product)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Increase ${product.name} quantity`}>
+              <Text style={styles.stepText}>+</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -125,5 +153,33 @@ const styles = StyleSheet.create({
   },
   addTextPressed: {
     color: K.paper,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: K.vermilion,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  stepButton: {
+    width: 28,
+    height: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepPressed: {
+    backgroundColor: K.vermilionDark,
+  },
+  stepText: {
+    color: K.paper,
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  countText: {
+    minWidth: 18,
+    textAlign: 'center',
+    color: K.paper,
+    fontSize: 14,
+    fontWeight: '900',
   },
 });

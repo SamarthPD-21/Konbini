@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import KatanaSlash from '@/components/KatanaSlash';
 import ProductCard from '@/components/ProductCard';
 import { K } from '@/constants/konbini';
-import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 import { friendlyError, missingConfigMessage, supabase } from '../../../utils/supabase';
@@ -59,7 +58,6 @@ type GridCell = { key: string; product: Product | null };
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { addToCart } = useCart();
 
   // Ids are bigints; anything else cannot exist, so it skips the request and shows "not found".
   const validId = typeof id === 'string' && /^\d+$/.test(id);
@@ -181,7 +179,7 @@ export default function CategoryScreen() {
         numColumns={2}
         renderItem={({ item }) => (
           <View style={styles.gridItem}>
-            {item.product && <ProductCard product={item.product} onAdd={addToCart} />}
+            {item.product && <ProductCard product={item.product} />}
           </View>
         )}
         columnWrapperStyle={styles.row}

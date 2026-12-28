@@ -1,0 +1,27 @@
+import type { CartItem } from '../types/cart.ts';
+import type { Product } from '../types/product.ts';
+
+// Pure basket operations: each takes the old array and returns a NEW one (no mutation).
+// CartProvider calls them inside functional setState updates; tests/cart-ops.test.ts checks them directly.
+
+export function addItem(items: CartItem[], product: Product): CartItem[] {
+  const existing = items.find((item) => item.product.id === product.id);
+  if (existing) {
+    return items.map((item) =>
+      item.product.id === product.id ? { ...item, count: item.count + 1 } : item,
+    );
+  }
+  return [...items, { product, count: 1 }];
+}
+
+// Minus one; a row that reaches zero is filtered out, not kept as an invisible 0.
+// An unknown id matches nothing, so the basket comes back unchanged.
+export function decrementItem(items: CartItem[], productId: string): CartItem[] {
+  return items
+    .map((item) => (item.product.id === productId ? { ...item, count: item.count - 1 } : item))
+    .filter((item) => item.count > 0);
+}
+
+export function countOf(items: CartItem[], productId: string): number {
+  return items.find((item) => item.product.id === productId)?.count ?? 0;
+}

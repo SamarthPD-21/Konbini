@@ -1,0 +1,52 @@
+// Run with: npm test   (Node's built-in test runner; Node strips the TypeScript types)
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { addItem, countOf, decrementItem } from '../src/context/cart-ops.ts';
+import type { Product } from '../src/types/product.ts';
+
+const product = (id: string, name: string, price: number): Product => ({
+  id, name, price, image: '', category_id: '1', quantity: '1 pc',
+});
+const notebook = product('9', 'B5 Grid Notebook', 50);
+const pen = product('5', 'Gel Pen', 30);
+
+test('adding the same product twice keeps ONE row with count 2', () => {
+  const basket = addItem(addItem([], notebook), notebook);
+  assert.equal(basket.length, 1);
+  assert.equal(countOf(basket, '9'), 2);
+});
+
+test('same display name but different id gives two independent rows', () => {
+  const twin = product('99', 'B5 Grid Notebook', 50);
+  const basket = addItem(addItem([], notebook), twin);
+  assert.equal(basket.length, 2);
+  assert.equal(countOf(basket, '9'), 1);
+  assert.equal(countOf(basket, '99'), 1);
+});
+
+test('ADD → 1 → + → 2 → − → 1 → − → removed', () => {
+  let basket = addItem([], notebook);
+  assert.equal(countOf(basket, '9'), 1);
+  basket = addItem(basket, notebook);
+  assert.equal(countOf(basket, '9'), 2);
+  basket = decrementItem(basket, '9');
+  assert.equal(countOf(basket, '9'), 1);
+  basket = decrementItem(basket, '9');
+  assert.equal(countOf(basket, '9'), 0);
+  assert.equal(basket.length, 0, 'zero-count row must be filtered out');
+});
+
+test('decrementing an unknown id is a no-op for other rows', () => {
+  const basket = addItem(addItem([], notebook), pen);
+  const after = decrementItem(basket, 'does-not-exist');
+  assert.deepEqual(after, basket);
+});
+
+test('operations never mutate the previous basket', () => {
+  const before = addItem([], notebook);
+  const snapshot = structuredClone(before);
+  addItem(before, notebook);
+  decrementItem(before, '9');
+  assert.deepEqual(before, snapshot);
+});
