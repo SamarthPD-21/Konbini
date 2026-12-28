@@ -132,3 +132,54 @@ export type Product = {
 - **renderItem / keyExtractor:** `renderItem` receives `{ item, index }`; `keyExtractor` returns the stable `item.id`.
 - **FlatList over ScrollView + map:** FlatList only renders what is on screen, which matters as the catalogue grows.
 - **ADD is an Alert:** cart state (Context/storage) is outside the two-class syllabus.
+
+---
+
+# Week 3 · Live catalogue on Supabase
+
+## Milestone 6: Relational schema (`database/schema.sql`)
+
+```mermaid
+erDiagram
+    CATEGORY ||--o{ PRODUCTS : "has many"
+    CATEGORY {
+        bigint id PK "identity"
+        text name "NOT NULL, UNIQUE"
+        text image "NOT NULL, https URL"
+        text kanji "NOT NULL, default 店"
+        timestamptz created_at "default now()"
+    }
+    PRODUCTS {
+        bigint id PK "identity"
+        bigint category_id FK "NOT NULL → category.id"
+        text name "NOT NULL"
+        text quantity "pack size, NOT NULL"
+        numeric price "numeric(10,2), CHECK >= 0"
+        text image "NOT NULL, https URL"
+        integer stock "default 0, CHECK >= 0"
+        boolean is_available "default true"
+        timestamptz created_at "default now()"
+    }
+```
+
+**Relationship:** one shelf (`category`) has many `products`; each product belongs to exactly one shelf through
+`products.category_id → category.id`. The foreign key is `ON DELETE RESTRICT` (a shelf that still has products
+cannot be deleted, so no product is ever orphaned) and `ON UPDATE CASCADE`.
+
+- `price` is `numeric(10,2)`, not text, so it can be sorted, filtered and summed; `₹` is added only in the UI.
+- `quantity` is the **pack size** (`'3 pcs'`), which is different from `stock` (units on the shelf).
+- RLS is enabled on both tables with **no policies yet**, so client keys can't read or write anything until A8.
+
+**Setup:** Supabase → SQL Editor → run `database/schema.sql` once on a fresh project.
+
+**Controlled constraint tests** (`database/constraint-tests.sql`), observed output:
+
+```text
+PASS generated id: 1
+PASS null image rejected (null value in column "image" of relation "category" violates not-null constraint)
+PASS negative price rejected (new row for relation "products" violates check constraint "products_price_check")
+PASS invalid category reference rejected (... violates foreign key constraint "products_category_id_fkey")
+PASS duplicate category name rejected (duplicate key value violates unique constraint "category_name_key")
+```
+
+The app still uses its local arrays at this milestone.
