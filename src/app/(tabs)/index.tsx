@@ -1,13 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
 import KatanaSlash from '@/components/KatanaSlash';
 import SakuraPetals from '@/components/SakuraPetals';
 import { K } from '@/constants/konbini';
-import { categories, type Category } from '@/data/categories';
+import type { Category } from '@/types/category';
+import { friendlyError, missingConfigMessage, supabase } from '../../../utils/supabase';
+
+// Shape of a row as it arrives from the database (id is a bigint number).
+type CategoryRow = {
+  id: number;
+  name: string;
+  image: string | null;
+  kanji: string | null;
+};
+
+// Normalise a database row into the app's Category (string id for routing).
+const toCategory = (row: CategoryRow): Category => ({
+  id: String(row.id),
+  name: row.name,
+  image: row.image ?? '',
+  kanji: row.kanji ?? '店',
+});
 
 // Noren curtain flaps hanging under the shop sign.
 const NOREN = ['コ', 'ン', 'ビ', 'ニ'];
@@ -20,6 +46,62 @@ export default function HomeScreen() {
   const trimmedQuery = searchQuery.trim();
 
   const router = useRouter();
+
+  // Live shelves from Supabase. A missing client is reported immediately instead of crashing.
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabase ? '' : missingConfigMessage);
+  const [refreshing, setRefreshing] = useState(false);
+  // Bumping this re-runs the fetch (Retry button and pull-to-refresh).
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    // Ignore a response that arrives after this effect was cleaned up (unmount or a newer fetch).
+    let active = true;
+
+    const load = async () => {
+      try {
+        const { data, error: requestError } = await client
+          .from('category')
+          .select('id, name, image, kanji')
+          .order('id');
+        if (!active) return;
+        if (requestError) {
+          setError(friendlyError(requestError.message));
+        } else {
+          setCategoryList(((data ?? []) as CategoryRow[]).map(toCategory));
+          setError('');
+        }
+      } catch {
+        if (active) setError('Network request failed. Check your connection and try again.');
+      } finally {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const retry = () => {
+    if (!supabase) return;
+    setLoading(true);
+    setError('');
+    setReloadKey((k) => k + 1);
+  };
+
+  const refresh = () => {
+    if (!supabase) return;
+    setRefreshing(true);
+    setReloadKey((k) => k + 1);
+  };
 
   // Every shelf opens the same dynamic screen; only the id param changes.
   const handleCategoryPress = (category: Category) => {
@@ -105,7 +187,10 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={K.vermilion} />
+        }>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Shop by Category</Text>
           <Text style={styles.sectionKanji}>棚</Text>
@@ -116,13 +201,37 @@ export default function HomeScreen() {
           little dorm essentials you always forget to pack.
         </Text>
 
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <View key={category.id} style={styles.gridItem}>
-              <CategoryCard category={category} onPress={handleCategoryPress} />
-            </View>
-          ))}
-        </View>
+        {loading ? (
+          <View style={styles.stateBox}>
+            <ActivityIndicator color={K.vermilion} />
+            <Text style={styles.stateText}>Opening the shelves…</Text>
+          </View>
+        ) : error ? (
+          <View style={[styles.stateBox, styles.errorBox]}>
+            <Text style={styles.stateKanji}>錯誤</Text>
+            <Text style={styles.stateTitle}>Couldn&apos;t load the shelves</Text>
+            <Text style={styles.stateText}>{error}</Text>
+            {supabase && (
+              <Pressable style={styles.retryButton} onPress={retry} accessibilityRole="button">
+                <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : categoryList.length === 0 ? (
+          <View style={styles.stateBox}>
+            <Text style={styles.stateKanji}>空</Text>
+            <Text style={styles.stateTitle}>No shelves yet</Text>
+            <Text style={styles.stateText}>The konbini is still being stocked. Pull down to refresh.</Text>
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {categoryList.map((category) => (
+              <View key={category.id} style={styles.gridItem}>
+                <CategoryCard category={category} onPress={handleCategoryPress} />
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={styles.noticeCard}>
           <Text style={styles.noticeLabel}>本日のお知らせ · TODAY&apos;S NOTICE</Text>
@@ -337,6 +446,46 @@ const styles = StyleSheet.create({
   gridItem: {
     width: '50%',
     padding: 6,
+  },
+  stateBox: {
+    alignItems: 'center',
+    backgroundColor: K.paper,
+    borderWidth: 1.5,
+    borderColor: K.border,
+    borderRadius: 16,
+    padding: 20,
+    marginTop: 16,
+    gap: 6,
+  },
+  errorBox: {
+    borderColor: K.vermilion,
+  },
+  stateKanji: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: K.vermilion,
+  },
+  stateTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: K.ink,
+  },
+  stateText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: K.muted,
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 8,
+    backgroundColor: K.vermilion,
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  retryText: {
+    color: K.paper,
+    fontWeight: '800',
   },
   noticeCard: {
     marginTop: 20,

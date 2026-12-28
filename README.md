@@ -242,3 +242,38 @@ Verified privileges (`has_table_privilege`): `can_read = t`, `can_insert/update/
 
 Note: an SQL Editor query runs as a privileged role, so it doesn't prove what the public API can do. That's why
 these tests go through the REST API with the guest key.
+
+## Milestone 9: Expo ↔ Supabase, live shelves on Home
+
+**Setup**
+
+```bash
+npm install
+cp .env.example .env    # then fill in your own project values
+# EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+# EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...   (publishable key ONLY)
+npx expo start
+```
+
+- `utils/supabase.ts` builds the client from `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`. If either is
+  missing the client is `null` and screens show a readable configuration error instead of crashing.
+- `.env` is git-ignored (`.env`, `.env.*`, `!.env.example`); only the blank `.env.example` is committed.
+- `Category` moved to `src/types/category.ts`; database `bigint` ids are converted with `String(row.id)` for routing.
+- Home runs `select('id, name, image, kanji')` inside `useEffect`. It keeps an `active` flag so a response that
+  arrives after cleanup is ignored, and shows **loading**, **error (with Try again)**, **empty** and **loaded**
+  states. Pull-to-refresh re-runs the same query.
+
+**Checkpoint limitation:** at this milestone only Home is live. The category screen still uses the temporary local
+`src/data/*.ts` arrays, with ids aligned to the seeded test project (shelves 6–11). A10 removes them.
+
+**Observed tests (local Supabase test project):**
+
+| Case | Result |
+|---|---|
+| Home on launch | 6 shelves from the database ([screenshot](docs/screenshots/a9-home-live.png)) |
+| Rename a shelf in the DB, reopen Home | new name shown, no source edit ([screenshot](docs/screenshots/a9-db-edit.png)) |
+| Controlled empty response (read policy temporarily removed) | 空 "No shelves yet" ([screenshot](docs/screenshots/a9-empty.png)) |
+| `.env` missing | 錯誤 "Supabase is not configured…" ([screenshot](docs/screenshots/a9-missing-config.png)) |
+| Unreachable Supabase URL | 錯誤 "Network request failed…" + Try again ([screenshot](docs/screenshots/a9-network-error.png)) |
+| Tap Study Gear | `/category/8` opens with its 3 products |
+| Search preview, ✕ clear, tabs | unchanged |

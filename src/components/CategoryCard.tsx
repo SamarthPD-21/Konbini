@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { K } from '@/constants/konbini';
-import { artwork } from '@/data/artwork';
-import type { Category } from '@/data/categories';
+import type { Category } from '@/types/category';
 
 type CategoryCardProps = {
   category: Category;
@@ -10,7 +10,9 @@ type CategoryCardProps = {
 };
 
 export default function CategoryCard({ category, onPress }: CategoryCardProps) {
-  const source = artwork[category.image];
+  // Remote images can fail on a flaky network; fall back to the shelf's kanji tile.
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = category.image.length > 0 && !imageFailed;
 
   return (
     <Pressable
@@ -19,10 +21,15 @@ export default function CategoryCard({ category, onPress }: CategoryCardProps) {
       accessibilityRole="button"
       accessibilityLabel={`Browse ${category.name}`}>
       <View style={styles.imageBox}>
-        {source ? (
-          <Image source={source} style={styles.image} resizeMode="cover" />
+        {showImage ? (
+          <Image
+            source={{ uri: category.image }}
+            style={styles.image}
+            resizeMode="cover"
+            onError={() => setImageFailed(true)}
+            accessibilityLabel={category.name}
+          />
         ) : (
-          // Fallback tile if an illustration is missing.
           <View style={styles.fallback}>
             <Text style={styles.fallbackText}>{category.kanji}</Text>
           </View>
