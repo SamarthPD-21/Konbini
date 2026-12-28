@@ -2,7 +2,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -14,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import KatanaSlash from '@/components/KatanaSlash';
 import ProductCard from '@/components/ProductCard';
 import { K } from '@/constants/konbini';
+import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 import { friendlyError, missingConfigMessage, supabase } from '../../../utils/supabase';
@@ -59,6 +59,7 @@ type GridCell = { key: string; product: Product | null };
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { addToCart } = useCart();
 
   // Ids are bigints; anything else cannot exist, so it skips the request and shows "not found".
   const validId = typeof id === 'string' && /^\d+$/.test(id);
@@ -115,10 +116,6 @@ export default function CategoryScreen() {
   const category = current?.category ?? null;
   const categoryProducts = current?.products ?? [];
 
-  // Placeholder only: there is no cart state yet.
-  const handleAdd = (product: Product) => {
-    Alert.alert('カート · Cart coming soon', `${product.name} will be addable to your cart soon, senpai!`);
-  };
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -184,7 +181,7 @@ export default function CategoryScreen() {
         numColumns={2}
         renderItem={({ item }) => (
           <View style={styles.gridItem}>
-            {item.product && <ProductCard product={item.product} onAdd={handleAdd} />}
+            {item.product && <ProductCard product={item.product} onAdd={addToCart} />}
           </View>
         )}
         columnWrapperStyle={styles.row}

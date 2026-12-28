@@ -321,3 +321,29 @@ the two catalogue tables and no write privilege. RLS shows every shelf and only 
 **Known limitations**
 - Images load from `raw.githubusercontent.com`. Offline or blocked networks show the kanji / 品 fallback tile instead.
 - The local Supabase CLI gateway accepts any `apikey`; a hosted project rejects an invalid key with 401.
+
+---
+
+# Week 4 · Cart and shared state
+
+## Milestone 11: Shared cart foundation
+
+- `src/types/cart.ts`: `CartItem { product: Product; count: number }`. `count` is how many the shopper picked, while
+  `product.quantity` is the pack size (`'3 pcs'`). They are different things.
+- `src/context/CartContext.tsx`: typed context, `CartProvider`, and a `useCart()` hook that throws a clear error if
+  used outside the provider.
+- The provider wraps the **root Stack once** (`src/app/_layout.tsx`). A provider inside a screen would reset on
+  every navigation.
+- `addToCart` uses a **functional update**: `find` checks whether the row exists, `map` returns a new array with
+  `count + 1`, otherwise a new row is appended. The old state is never mutated. Identity is `product.id`, never the name.
+- ADD on every product card now calls `addToCart`. A temporary `カート N` badge in the shelf header shows the shared
+  total for testing.
+
+| Case (observed in Expo web) | Result |
+|---|---|
+| ADD B5 Grid Notebook twice | badge `カート 2` (one row, count 2) |
+| Back → Bottles & Drinks | badge still 2 |
+| ADD Ramune | badge 3 |
+| Back → Stationery again | badge still 3 |
+| Fresh launch | empty basket, no context error on any shelf |
+| Same name, different id | verified in A14 once rows are visible |
