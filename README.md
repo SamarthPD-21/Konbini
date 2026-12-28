@@ -277,3 +277,47 @@ npx expo start
 | Unreachable Supabase URL | 錯誤 "Network request failed…" + Try again ([screenshot](docs/screenshots/a9-network-error.png)) |
 | Tap Study Gear | `/category/8` opens with its 3 products |
 | Search preview, ✕ clear, tabs | unchanged |
+
+## Milestone 10: Live product catalogue
+
+**Architecture**
+
+```text
+Expo app (publishable key, role anon)
+  ├─ Home (tabs)/index.tsx ── select id,name,image,kanji from category ──┐
+  └─ category/[id].tsx ── Promise.all ─┬─ category .eq('id', id).maybeSingle() ──┤──▶ Supabase Data API
+                                        └─ products .eq('category_id', id)     ──┘     (GRANT SELECT + RLS)
+                                                                                         └─ PostgreSQL
+```
+
+- `Product` lives in `src/types/product.ts` (`category_id`, numeric `price`); `categoryId` is gone everywhere.
+- Both queries are filtered **on the server** (`eq`), and `maybeSingle()` returns `null` instead of an error for an
+  unknown shelf.
+- `useEffect` depends on `[id, validId, reloadKey]`, so changing shelves refetches. Each result is tagged with the
+  request it answers (`id#attempt`), so an older response can never paint over a newer shelf.
+- Ids are normalised with `String(row.id)` and prices with `Number(row.price)`. Non-numeric ids (`/category/abc`)
+  skip the request and go straight to "not found".
+- Five distinct states: **loading** · **request error + Try again** · **迷子 not found** · **空 valid empty shelf** ·
+  **two-column FlatList**.
+- Odd counts get a layout-only `spacer` cell in the **UI list**; the header count uses the real product count.
+- `src/data/categories.ts`, `products.ts` and `artwork.ts` are **deleted**. All shelves and products now come from
+  Supabase. ADD is still only a product-specific alert.
+
+**Security model:** the app ships only the project URL + publishable key and runs as `anon`, which has `SELECT` on
+the two catalogue tables and no write privilege. RLS shows every shelf and only `is_available` products.
+
+**Observed tests (local Supabase test project):**
+
+| Case | Result |
+|---|---|
+| Study Gear (3 products, odd) | 3 cards, last one half-width, header "3 items" ([screenshot](docs/screenshots/a10-odd-shelf.png)) |
+| Festival Corner (valid, 0 products) | 空 empty-shelf message ([screenshot](docs/screenshots/a10-empty-shelf.png)) |
+| `/category/999` and `/category/abc` | 迷子 "Category not found", no crash ([screenshot](docs/screenshots/a10-not-found.png)) |
+| Insert a product + change a price in the DB, reopen shelf | new product and ₹799 shown, no source edit ([screenshot](docs/screenshots/a10-live-update.png)) |
+| Home → Study Gear → Back → Bottles & Drinks | correct shelf each time, no stale products |
+| Supabase unreachable | 錯誤 "Couldn't load this shelf" + Try again ([screenshot](docs/screenshots/a10-network-error.png)) |
+| `npx tsc --noEmit`, `npx expo lint` | pass |
+
+**Known limitations**
+- Images load from `raw.githubusercontent.com`. Offline or blocked networks show the kanji / 品 fallback tile instead.
+- The local Supabase CLI gateway accepts any `apikey`; a hosted project rejects an invalid key with 401.

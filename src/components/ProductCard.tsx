@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { K } from '@/constants/konbini';
-import { artwork } from '@/data/artwork';
-import type { Product } from '@/data/products';
+import type { Product } from '@/types/product';
 
 type ProductCardProps = {
   product: Product;
@@ -10,14 +10,17 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product, onAdd }: ProductCardProps) {
-  const source = artwork[product.image];
+  // Remote images can fail on a flaky network; fall back to a 品 (goods) tile.
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = product.image.length > 0 && !imageFailed;
 
   return (
     <View style={styles.card}>
       <View style={styles.imageBox}>
-        {source ? (
+        {showImage ? (
           <Image
-            source={source}
+            source={{ uri: product.image }}
+            onError={() => setImageFailed(true)}
             style={styles.image}
             resizeMode="cover"
             accessibilityLabel={product.name}
