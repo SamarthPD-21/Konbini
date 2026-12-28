@@ -8,7 +8,9 @@ export function addItem(items: CartItem[], product: Product): CartItem[] {
   const existing = items.find((item) => item.product.id === product.id);
   if (existing) {
     return items.map((item) =>
-      item.product.id === product.id ? { ...item, count: item.count + 1 } : item,
+      // Keep the NEWEST product snapshot: if the shelf was refetched with a new price/name/image,
+      // the cart must charge what the shopper just saw, not what was loaded at the first ADD.
+      item.product.id === product.id ? { product, count: item.count + 1 } : item,
     );
   }
   return [...items, { product, count: 1 }];

@@ -418,3 +418,58 @@ the two catalogue tables and no write privilege. RLS shows every shelf and only 
 | Clear cart → Confirm | empty view, no footer ([screenshot](docs/screenshots/a14-empty.png)) |
 | Back to Stationery | Notebook shows `ADD`, bar hidden; re-adding gives `1 item · ₹110.00` |
 | − last unit in cart → Start Shopping | empty view, then Home with no bar |
+
+## Milestone 15: Complete and hardened shopping flow
+
+### State shape and contracts
+
+```ts
+// src/types/cart.ts — the ONLY cart state (one useState in CartProvider)
+type CartItem = { product: Product; count: number };
+```
+
+| Action / value | Contract |
+|---|---|
+| `addToCart(product)` | existing id → `count + 1` and **store the newest product snapshot**; new id → append `{ product, count: 1 }` |
+| `decrementQuantity(id)` | `count − 1`; a row reaching 0 is removed; an unknown id is a no-op |
+| `removeFromCart(id)` | drop that row only |
+| `clearCart()` | `[]` |
+| `getProductCount(id)` | selected count, 0 if absent (drives ADD vs stepper) |
+| `totalItems`, `totalAmount` | **derived** each render with `reduce`; never stored |
+
+- **Package quantity ≠ selected count.** `product.quantity` is text from the database describing one pack
+  (`'200 ml'`, `'3 pcs'`). `count` is how many packs the shopper picked. The cart shows both: `200 ml · ₹120.00 each`
+  and stepper `2`.
+- **One provider** (`CartProvider` around the root `Stack`). ProductCard, FloatingCartBar, CartRow and the cart footer
+  all read it. None of them keeps its own copy.
+- **Cold restart resets the cart.** The basket lives only in React memory, so reloading or killing the app starts
+  empty. Persistence (AsyncStorage / per-user server cart) is a later topic. Cart actions **never write** to Supabase:
+  the anon role only has `SELECT`, and a checksum of `products` was identical before and after a full cart session.
+
+### Bug found and fixed: stale price in the cart
+
+*Repro:* ADD Scientific Calculator (₹899). An admin lowers the price to ₹799 in Supabase. Reopen Study Gear: the
+card shows **₹799**, tap **+**. *Before:* the bar and cart charged `2 × ₹899 = ₹1798.00` with "₹899.00 each", because
+`addToCart` kept the product object from the first ADD. *Fix* (`src/context/cart-ops.ts`): the `map` now stores the
+newest snapshot (`{ product, count: count + 1 }`). *After:* `2 items · ₹1598.00`, "₹799.00 each". There is a regression
+test in `tests/cart-ops.test.ts`, which failed before the fix and passes after it.
+*Remaining limit:* pressing **−** only has the id, so it does not refresh the price. Until checkout validates prices on
+the server, the cart is an estimate.
+
+### Regression matrix (Expo web against the local Supabase test project; `npm test` 9/9; `tsc` + lint clean)
+
+| # | Flow | Expected | Observed |
+|---|---|---|---|
+| 1 | Ramune ×2 + Matcha (Drinks) → Lantern Lamp +, − (Study Gear) | 4 items · ₹985.00 | card `1`, bar ✔ ([screenshot](docs/screenshots/a15-cross-shelf.png)) |
+| 2 | Home bar → cart | rows 240 + 95 + 650, footer = bar | `4 items · ₹985.00` ✔ ([screenshot](docs/screenshots/a15-cart-agrees.png)) |
+| 3 | ✕ Matcha → back to Drinks | Matcha shows ADD, Ramune 2, `3 · ₹890.00` | ✔ |
+| 4 | Clear cart (confirm) → back | bar hidden, cards ADD | ✔ |
+| 5 | Re-add after clear | `1 item · ₹120.00` | ✔ |
+| 6 | Reload app | cart resets (in-memory, documented) | ✔ |
+| 7 | DB price change mid-session | cart uses new price | ✔ after fix (was ₹1798.00) |
+| 8 | Festival Corner with items in cart | 空 empty shelf + bar | ✔ ([screenshot](docs/screenshots/a15-states.png)) |
+| 9 | `/category/999` | 迷子 not found | ✔ |
+| 10 | Unreachable Supabase | 錯誤 network message + Try again | ✔ |
+| 11 | 5 rapid + taps | +5 exactly | ✔ (A12) |
+| 12 | Accessible names: Home, odd shelf (3), even shelf (4), cart | 0 unnamed buttons, 0 unlabeled images | ✔ |
+| 13 | Products checksum before/after rows 1–7 | unchanged | ✔ `5a2d19fc…` both |

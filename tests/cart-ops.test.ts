@@ -82,3 +82,13 @@ test('A14: ₹80 × 2 and ₹25 × 3 = 5 units, 2 rows, ₹235.00; removing the 
   assert.equal(countOf(basket, '2'), 3, 'unrelated product untouched');
   assert.equal(formatRupees(totalsOf(basket).totalAmount), '₹75.00');
 });
+
+test('A15 bug: adding again with a newer product snapshot (price changed in DB) updates the stored price', () => {
+  const calcOld = product('17', 'Scientific Calculator', 899);
+  const calcNew = { ...calcOld, price: 799 };
+  let basket = addItem([], calcOld);
+  basket = addItem(basket, calcNew); // shelf was reopened and shows the new price
+  assert.equal(countOf(basket, '17'), 2);
+  assert.equal(basket[0].product.price, 799);
+  assert.equal(formatRupees(totalsOf(basket).totalAmount), '₹1598.00');
+});
