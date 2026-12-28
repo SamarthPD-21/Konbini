@@ -395,3 +395,26 @@ the two catalogue tables and no write privilege. RLS shows every shelf and only 
 | Back to Home | same summary, above the tab bar, last section visible ([screenshot](docs/screenshots/a13-bar-home.png)) |
 | View Cart | `/cart` opens with the same totals ([screenshot](docs/screenshots/a13-cart-route.png)); Back keeps the basket |
 | Remove every unit | bar disappears immediately |
+
+## Milestone 14: Interactive cart screen
+
+- `/cart` is a `FlatList` of unique rows (`keyExtractor = product.id`). Each `CartRow` shows the image, name,
+  **pack size** (`200 ml`), unit price, **selected count** and line total (`price × count`).
+- `CartRow` is presentational. It receives `onIncrease / onDecrease / onRemove` callbacks, and all logic stays in the
+  provider: `addToCart`, `decrementQuantity`, `removeFromCart(id)` (filter out one row) and `clearCart()`.
+- **Clear cart** asks first (`Alert` with Cancel / Clear on native, `window.confirm` on web, because
+  react-native-web's Alert has no buttons).
+- The footer total and item count come from the same `useCart()` values as the floating bar.
+- An empty basket shows 空 *"Your basket is empty"* with **Start Shopping** (`dismissAll()` back to the tabs). There is
+  no footer, no stale total and no checkout button.
+
+| Case | Result |
+|---|---|
+| `npm test`: ₹80 × 2 + ₹25 × 3 | 5 units, 2 rows, ₹235.00 ✔; remove ₹80 row → ₹75.00, other row untouched ✔ |
+| Expo web: Ramune ×2, Boba ×3, Notebook ×1 | 3 rows, `6 items · ₹797.00` ([screenshot](docs/screenshots/a14-cart.png)) |
+| + Notebook, − Boba | footer and floating bar both `6 items · ₹758.00` |
+| ✕ Ramune | rows Boba + Notebook, `4 items · ₹518.00` |
+| Clear cart → Cancel | unchanged (`4 items · ₹518.00`) |
+| Clear cart → Confirm | empty view, no footer ([screenshot](docs/screenshots/a14-empty.png)) |
+| Back to Stationery | Notebook shows `ADD`, bar hidden; re-adding gives `1 item · ₹110.00` |
+| − last unit in cart → Start Shopping | empty view, then Home with no bar |

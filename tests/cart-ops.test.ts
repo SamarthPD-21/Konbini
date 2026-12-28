@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, countOf, decrementItem, formatRupees, totalsOf } from '../src/context/cart-ops.ts';
+import { addItem, countOf, decrementItem, formatRupees, removeItem, totalsOf } from '../src/context/cart-ops.ts';
 import type { Product } from '../src/types/product.ts';
 
 const product = (id: string, name: string, price: number): Product => ({
@@ -66,4 +66,19 @@ test('A13: two ₹50 notebooks + one ₹30 pen = 3 items, ₹130.00; minus one n
 
 test('A13: empty basket totals are zero', () => {
   assert.deepEqual(totalsOf([]), { totalItems: 0, totalAmount: 0 });
+});
+
+test('A14: ₹80 × 2 and ₹25 × 3 = 5 units, 2 rows, ₹235.00; removing the ₹80 row leaves ₹75.00', () => {
+  const flask = product('1', 'Flask', 80);
+  const onigiri = product('2', 'Onigiri', 25);
+  let basket = addItem(addItem([], flask), flask);
+  basket = addItem(addItem(addItem(basket, onigiri), onigiri), onigiri);
+  assert.equal(basket.length, 2);
+  assert.equal(totalsOf(basket).totalItems, 5);
+  assert.equal(formatRupees(totalsOf(basket).totalAmount), '₹235.00');
+
+  basket = removeItem(basket, '1');
+  assert.equal(basket.length, 1);
+  assert.equal(countOf(basket, '2'), 3, 'unrelated product untouched');
+  assert.equal(formatRupees(totalsOf(basket).totalAmount), '₹75.00');
 });

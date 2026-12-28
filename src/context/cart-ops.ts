@@ -22,6 +22,11 @@ export function decrementItem(items: CartItem[], productId: string): CartItem[] 
     .filter((item) => item.count > 0);
 }
 
+// Removes the whole row for this id (every unit); other rows are untouched.
+export function removeItem(items: CartItem[], productId: string): CartItem[] {
+  return items.filter((item) => item.product.id !== productId);
+}
+
 export function countOf(items: CartItem[], productId: string): number {
   return items.find((item) => item.product.id === productId)?.count ?? 0;
 }
