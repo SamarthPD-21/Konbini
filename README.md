@@ -569,3 +569,55 @@ no-session case it was briefly switched **on** and then back off.
 | Session revoked server-side (`auth.sessions` row deleted) | 期限 "Please sign in again" + Sign In, no private data ([screenshot](docs/screenshots/a18-invalid-session.png)) |
 | User created with **no** `full_name` | "Konbini member", initials `NO` from email ([screenshot](docs/screenshots/a18-no-metadata.png)) |
 | `npm test` (helpers incl. junk metadata `{evil:true}`) | 19/19 pass |
+
+## Milestone 19: Session persistence and logout
+
+**Client setup (`utils/supabase.ts`)**: `react-native-url-polyfill/auto` plus `createClient(url, key, { auth: { storage:
+AsyncStorage (native only), autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } })`. The **SDK**
+saves and refreshes the session; the app never stores a token, a password or an `isLoggedIn` flag itself. Web keeps
+the SDK's default `localStorage`.
+
+**Lifecycle (`src/app/_layout.tsx`)**: on native, an `AppState` listener calls `startAutoRefresh()` when the app is
+active and `stopAutoRefresh()` in the background. The listener is removed on cleanup.
+
+**Logout (`profile.tsx`)**: `signOut({ scope: 'local' })`. The button is disabled with a spinner while it runs.
+- Re-verification runs on every **focus** (`useFocusEffect`), so Back or a deep link to `/profile` checks the
+  session again. A `SIGNED_OUT` listener drops the user from the screen immediately.
+- Guests can still browse the whole catalogue.
+
+### Bug found and fixed: logout could leak the basket
+
+*Repro (first version):* sign in, add Ramune ×1, go offline, press **Sign out**. The app landed on `/signup` with
+**no message**, and the floating bar still showed **`1 item · ₹120.00`** for the next person.
+*Cause:* in this SDK version `signOut({ scope: 'local' })` **deletes the device session first** and only then asks the
+server to revoke the refresh token. That fires `SIGNED_OUT`, and the profile listener navigated away mid-logout. The
+network error then came back to an unmounted screen, and the code that cleared the cart only ran on the "no error"
+path.
+*Fix:* (1) `CartProvider` listens for `SIGNED_OUT` and empties the basket for **any** sign-out. (2) `logout()`
+decides the outcome by checking **whether a session still exists**. If one does, it shows *"Could not sign out. You
+are still signed in."* and does not pretend. If the device is signed out but the server revoke failed, `/signup`
+shows *"Signed out on this device. The server could not be reached, so the old session could not be revoked
+remotely; it will expire on its own."* (3) The listener skips navigation while our own logout runs.
+
+### Session persistence ≠ cart persistence
+
+The **session** is saved by the Auth SDK (AsyncStorage / localStorage) and survives a restart. The **cart** is plain
+React state: it resets on restart and is wiped on sign-out. These are deliberately separate. The classroom
+AsyncStorage setup is **not** a complete production security solution: AsyncStorage is unencrypted. A production app
+would use encrypted storage (e.g. SecureStore-backed), short token lifetimes and server-side revocation.
+
+### Account-switching test sequence (two disposable accounts, Expo web, local project)
+
+| # | Step | Expected | Observed |
+|---|---|---|---|
+| 1 | Clear storage, sign in **Aiko**, **quit the browser** | session stored by SDK | 1 auth key in storage |
+| 2 | Cold launch → Account | Aiko's profile without signing in | **Aiko Tanaka** ✔ ([screenshot](docs/screenshots/a19-session-after-restart.png)) |
+| 3 | Add Ramune ×2 → Sign out **offline** | device signed out, honest notice, basket cleared | `/signup` + "Signed out on this device…", 0 auth keys ✔ ([screenshot](docs/screenshots/a19-offline-logout.png)) |
+| 4 | Back | no profile, no basket | `/`, bar hidden, no private UI ✔ |
+| 5 | Open Bottles & Drinks | guest catalogue works, Ramune shows ADD | ✔ |
+| 6 | Sign in **Yuki** | only Yuki's identity | "Yuki Sato", "Aiko" nowhere on screen, bar hidden ✔ |
+| 7 | Sign out online | `/signup`, no warning, server session revoked | ✔ (Yuki's in-app sessions revoked in `auth.sessions`) |
+| 8 | Deep link `/profile` after logout (new launch) | redirected to `/signup`, nothing private | ✔ ([screenshot](docs/screenshots/a19-deeplink-after-logout.png)) |
+
+**Not yet verified on a device:** the AsyncStorage adapter and the AppState foreground/background refresh only run
+on native. They are type-checked but still need a phone/emulator run (see A20).

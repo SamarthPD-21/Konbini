@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import type { CartItem } from '@/types/cart';
 import { addItem, countOf, decrementItem, removeItem, totalsOf } from './cart-ops';
 import type { Product } from '@/types/product';
+import { supabase } from '../../utils/supabase';
 
 type CartContextType = {
   cartItems: CartItem[];
@@ -20,6 +21,17 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 // Mounted once around the root Stack, so the basket belongs to the whole app, not one screen.
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  // Any sign-out (logout button, revoked or expired session) empties the basket, so the next
+  // person on this phone never sees the previous shopper's selection.
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') setCartItems([]);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   // Functional updates: each builds on the latest basket (safe for rapid taps), never mutates it.
   const addToCart = (product: Product) => setCartItems((prev) => addItem(prev, product));

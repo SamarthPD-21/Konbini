@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -55,7 +55,13 @@ export default function SignupScreen() {
   const [mode, setMode] = useState<AuthMode>('signup');
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
-  const [notice, setNotice] = useState('');
+  const params = useLocalSearchParams<{ notice?: string }>();
+  // Set by profile logout when this device was signed out but the server could not be reached.
+  const [notice, setNotice] = useState(
+    params.notice === 'revoke-failed'
+      ? 'Signed out on this device. The server could not be reached, so the old session could not be revoked remotely; it will expire on its own.'
+      : '',
+  );
   const [formError, setFormError] = useState('');
   const [pending, setPending] = useState(false);
   // Synchronous lock: a second tap in the same frame sees it before React re-renders with pending=true.
@@ -79,7 +85,8 @@ export default function SignupScreen() {
     setNotice('');
   };
 
-  const clearPasswords = () => setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
+  const clearPasswords = () =>
+    setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
 
   const submit = async () => {
     if (inFlight.current) return; // ignore repeated taps while a request is pending
@@ -144,7 +151,9 @@ export default function SignupScreen() {
           keyboardDismissMode="on-drag">
           <View style={styles.hero}>
             <Text style={styles.heroKanji}>{isSignup ? '入会' : '会員'}</Text>
-            <Text style={styles.title}>{isSignup ? 'Join Konbini Campus' : 'Welcome back, senpai'}</Text>
+            <Text style={styles.title}>
+              {isSignup ? 'Join Konbini Campus' : 'Welcome back, senpai'}
+            </Text>
             <Text style={styles.subtitle}>
               {isSignup
                 ? 'Create your student account to keep your profile close.'
@@ -223,7 +232,10 @@ export default function SignupScreen() {
           )}
 
           {formError ? (
-            <Text style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text
+              style={styles.formError}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite">
               {formError}
             </Text>
           ) : null}
