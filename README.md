@@ -183,3 +183,32 @@ PASS duplicate category name rejected (duplicate key value violates unique const
 ```
 
 The app still uses its local arrays at this milestone.
+
+## Milestone 7: Seed + SQL exercises
+
+**`database/seed.sql`**: 6 shelves and 19 products (4 · 4 · **3** · 4 · 4 · **0**). Study Gear is the odd-count
+shelf for grid testing, and Festival Corner is a valid empty shelf.
+- `category_id` is resolved with `JOIN category ON c.name = v.category_name`; sequential IDs are never assumed.
+  (On the test project the first shelf got id **6**, because the A6 constraint tests had already used ids 1–5.)
+- Re-running is safe: shelves use `ON CONFLICT (name) DO NOTHING`, and products skip rows that already exist.
+  Running the seed twice still gives 6 / 19.
+- Images are this project's own illustrations served over HTTPS from the repo
+  (`raw.githubusercontent.com/SamarthPD-21/Konbini/main/assets/images/konbini/…`).
+
+**Manual insert demo (Table Editor):** before running the seed, add *Festival Corner* by hand
+(Table Editor → category → Insert row → name `Festival Corner`, image `…/cat-festival.png`, kanji `祭り`;
+leave `id`/`created_at` empty). The batch seed's `ON CONFLICT` then skips it, so it is not duplicated.
+
+**`database/queries.sql`**: observed results on the seeded data:
+
+| # | Question | Result |
+|---|---|---|
+| Q1 | All shelves / products | 6 shelves, 19 products |
+| Q2 | Products on *Study Gear* | Earbuds ₹1499, Calculator ₹899, Desk Lamp ₹650 |
+| Q3 | `ILIKE '%MATCHA%'`, `'%note%'` | Matcha Latte Can; Sakura Sticky Notes, B5 Grid Notebook |
+| Q4 | Price < ₹100 (sorted) | Sticky Notes 70 · Senbei 80 · Melon Pan 90 · Matcha 95 |
+| Q5 | Sorted by price | 19 rows, ₹70 → ₹1499 |
+| Q6 | JOIN to shelf names | 19 rows with kanji + shelf name |
+| Q7 | Count per shelf (LEFT JOIN) | 4, 4, 3, 4, 4, **Festival Corner 0** |
+| Q8 | Targeted image update | `UPDATE 1`: only *Matcha Latte Can* now uses `p-matcha-sakura.png` |
+| Q9 | Delete a shelf that has products | rejected by `ON DELETE RESTRICT` |
