@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,12 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { K } from '@/constants/konbini';
 import {
+  authErrorMessage,
   hasErrors,
   validateAuthForm,
   type AuthFormErrors,
   type AuthFormValues,
   type AuthMode,
 } from '@/lib/auth-form';
+import { missingConfigMessage, supabase } from '../../utils/supabase';
 
 const EMPTY_FORM: AuthFormValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
@@ -53,35 +56,78 @@ export default function SignupScreen() {
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [notice, setNotice] = useState('');
+  const [formError, setFormError] = useState('');
+  const [pending, setPending] = useState(false);
+  // Synchronous lock: a second tap in the same frame sees it before React re-renders with pending=true.
+  const inFlight = useRef(false);
 
   const isSignup = mode === 'signup';
 
   const update = (key: keyof AuthFormValues) => (text: string) => {
     setValues((prev) => ({ ...prev, [key]: text }));
     setNotice('');
+    setFormError('');
   };
 
   // Switching modes keeps name/email but wipes passwords, errors and any notice.
   const switchMode = () => {
+    if (pending) return;
+    setFormError('');
     setMode((m) => (m === 'signup' ? 'signin' : 'signup'));
     setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
     setErrors({});
     setNotice('');
   };
 
-  const submit = () => {
+  const clearPasswords = () => setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
+
+  const submit = async () => {
+    if (inFlight.current) return; // ignore repeated taps while a request is pending
     const found = validateAuthForm(mode, values);
     setErrors(found);
-    if (hasErrors(found)) {
-      setNotice('');
+    setNotice('');
+    setFormError('');
+    if (hasErrors(found)) return;
+    if (!supabase) {
+      setFormError(missingConfigMessage);
       return;
     }
-    // A16 checkpoint: the form is valid, but NOTHING is authenticated yet (Supabase Auth arrives in A17).
-    setNotice(
-      isSignup
-        ? 'Form looks good! Account creation is not connected yet.'
-        : 'Form looks good! Sign-in is not connected yet.',
-    );
+
+    inFlight.current = true;
+    setPending(true);
+    const email = values.email.trim();
+    try {
+      // The password goes only to Supabase Auth; it is never stored in our own tables or logged.
+      const { data, error } = isSignup
+        ? await supabase.auth.signUp({
+            email,
+            password: values.password,
+            options: { data: { full_name: values.fullName.trim() } },
+          })
+        : await supabase.auth.signInWithPassword({ email, password: values.password });
+
+      if (error) {
+        setFormError(authErrorMessage(error.message));
+        return;
+      }
+      // A user object is NOT a login. Only a real session counts as signed in.
+      if (data.session) {
+        clearPasswords();
+        router.replace('/profile');
+        return;
+      }
+      clearPasswords();
+      setNotice(
+        isSignup
+          ? 'Account created, but there is no session yet. Check your inbox to confirm your email, then sign in.'
+          : 'Sign-in did not return a session. Please try again.',
+      );
+    } catch (err) {
+      setFormError(authErrorMessage(err instanceof Error ? err.message : 'network'));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
   };
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -176,6 +222,12 @@ export default function SignupScreen() {
             />
           )}
 
+          {formError ? (
+            <Text style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {formError}
+            </Text>
+          ) : null}
+
           {notice ? (
             <Text style={styles.notice} accessibilityLiveRegion="polite">
               {notice}
@@ -183,11 +235,26 @@ export default function SignupScreen() {
           ) : null}
 
           <Pressable
-            style={({ pressed }) => [styles.submit, pressed && styles.submitPressed]}
+            style={({ pressed }) => [
+              styles.submit,
+              pressed && styles.submitPressed,
+              pending && styles.submitPending,
+            ]}
             onPress={submit}
+            disabled={pending}
             accessibilityRole="button"
+            accessibilityState={{ disabled: pending, busy: pending }}
             accessibilityLabel={isSignup ? 'Create account' : 'Sign in'}>
-            <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            {pending ? (
+              <View style={styles.pendingRow}>
+                <ActivityIndicator color={K.paper} />
+                <Text style={styles.submitText}>
+                  {isSignup ? '  Creating account…' : '  Signing in…'}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            )}
           </Pressable>
 
           <Pressable onPress={switchMode} accessibilityRole="button" style={styles.switchLink}>
@@ -264,6 +331,18 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   submitPressed: { backgroundColor: K.vermilionDark },
+  submitPending: { opacity: 0.75 },
+  pendingRow: { flexDirection: 'row', alignItems: 'center' },
+  formError: {
+    backgroundColor: '#FBE4E2',
+    borderLeftWidth: 4,
+    borderLeftColor: K.vermilion,
+    borderRadius: 8,
+    padding: 12,
+    color: K.vermilionDark,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
   submitText: { color: K.paper, fontSize: 16, fontWeight: '900' },
   switchLink: { alignItems: 'center', marginTop: 16 },
   switchText: { color: K.vermilion, fontWeight: '800' },

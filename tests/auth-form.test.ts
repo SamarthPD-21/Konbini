@@ -41,3 +41,11 @@ test('sign-in needs only email + password, no confirmation and no name', () => {
 test('a fully valid signup has no errors', () => {
   assert.deepEqual(validateAuthForm('signup', good), {});
 });
+
+import { authErrorMessage } from '../src/lib/auth-form.ts';
+
+test('auth errors map to short friendly text', () => {
+  assert.equal(authErrorMessage('Invalid login credentials'), 'Wrong email or password.');
+  assert.match(authErrorMessage('User already registered'), /already exists/);
+  assert.match(authErrorMessage('TypeError: Failed to fetch'), /Network request failed/);
+});

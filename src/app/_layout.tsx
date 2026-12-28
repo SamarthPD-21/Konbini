@@ -23,6 +23,7 @@ export default function RootLayout() {
           <Stack.Screen name="category/[id]" options={{ title: 'Category' }} />
           <Stack.Screen name="cart" options={{ title: 'カート · Cart' }} />
           <Stack.Screen name="signup" options={{ title: '会員 · Account' }} />
+          <Stack.Screen name="profile" options={{ title: 'プロフィール · Profile' }} />
         </Stack>
         <KatanaIntro />
       </ThemeProvider>

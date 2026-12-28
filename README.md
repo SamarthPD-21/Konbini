@@ -514,3 +514,31 @@ the server, the cart is an estimate.
 
 *Not yet verified on a physical phone:* the on-screen keyboard. Web has no soft keyboard, so the small-viewport
 check above stands in for it until the device run in A20.
+
+## Milestone 17: Form connected to Supabase Auth
+
+- The form reuses the same `utils/supabase.ts` client (URL + **publishable** key only). With no client it shows the
+  configuration message and sends nothing.
+- **Signup** calls `supabase.auth.signUp({ email, password, options: { data: { full_name } } })` and **sign-in** calls
+  `signInWithPassword`. Passwords go only to Supabase Auth; there is no `users` table of our own.
+- A `useRef` lock blocks double submits in the same frame and `pending` disables the button
+  (`Creating account…` + `ActivityIndicator`). Errors map to short messages (`authErrorMessage`); network failures
+  are caught.
+- **Only `data.session` counts as signed in.** With a session: passwords clear, then `router.replace('/profile')`.
+  A user with no session (email confirmation on) stays on the form with *"Account created, but there is no session
+  yet…"*.
+- `/profile` is a temporary placeholder at this checkpoint (A18 makes it real).
+
+**Test project:** a local Supabase stack with *Confirm email* **off**, so signups get immediate sessions. For the
+no-session case it was briefly switched **on** and then back off.
+
+| Case | Result |
+|---|---|
+| Signup `aiko.a17@konbini.dev` / "Aiko Tanaka" | `/profile`; `auth.users` row with `full_name = Aiko Tanaka`, confirmed, 1 session |
+| 5 taps on Create account in one tick | 5 taps delivered, **1** `/auth/v1` request; button shows `Creating account…` ([screenshot](docs/screenshots/a17-pending.png)) |
+| Sign in with wrong password | "Wrong email or password.", stays on `/signup` ([screenshot](docs/screenshots/a17-wrong-password.png)) |
+| Sign in with the right password | `/profile` ([screenshot](docs/screenshots/a17-profile-placeholder.png)) |
+| Signup with confirmation required | no session → stays on form with confirmation notice, passwords cleared ([screenshot](docs/screenshots/a17-no-session.png)); `auth.sessions` = 0 |
+| Sign in before confirming | "Please confirm your email first, then sign in." |
+| Supabase unreachable | "Network request failed…", button re-enabled, no navigation ([screenshot](docs/screenshots/a17-offline.png)) |
+| Tokens / passwords in dev-server logs, `console.log` in app code | none found (grep for `eyJ…`, `access_token`, test passwords) |

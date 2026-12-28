@@ -53,3 +53,16 @@ export function validateAuthForm(mode: AuthMode, values: AuthFormValues): AuthFo
 }
 
 export const hasErrors = (errors: AuthFormErrors) => Object.keys(errors).length > 0;
+
+// Short, non-technical messages for common Supabase Auth errors. Never echoes credentials.
+export function authErrorMessage(message: string): string {
+  if (/invalid login credentials/i.test(message)) return 'Wrong email or password.';
+  if (/already registered|already exists/i.test(message)) {
+    return 'An account with this email already exists. Try signing in.';
+  }
+  if (/email not confirmed/i.test(message)) return 'Please confirm your email first, then sign in.';
+  if (/password should be|weak password/i.test(message)) return 'That password is too weak. Try a longer one.';
+  if (/rate limit|too many/i.test(message)) return 'Too many attempts. Wait a minute and try again.';
+  if (/fetch|network/i.test(message)) return 'Network request failed. Check your connection and try again.';
+  return message;
+}
