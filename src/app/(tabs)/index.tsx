@@ -144,6 +144,15 @@ export default function HomeScreen() {
             <Text style={styles.locationTitle}>Hostel Gate Konbini</Text>
             <Text style={styles.locationSub}>Main Campus · Open 7 AM – 2 AM</Text>
           </View>
+          <Pressable
+            style={({ pressed }) => [styles.accountButton, pressed && styles.accountPressed]}
+            onPress={() => router.push('/signup')}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Account">
+            <Text style={styles.accountKanji}>会員</Text>
+            <Text style={styles.accountText}>Account</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -297,6 +306,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontStyle: 'italic',
     marginTop: 4,
+  },
+  accountButton: {
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: K.gold,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginLeft: 8,
+  },
+  accountPressed: {
+    backgroundColor: 'rgba(227,180,72,0.18)',
+  },
+  accountKanji: {
+    color: K.gold,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  accountText: {
+    color: K.paper,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   openBadge: {
     backgroundColor: K.vermilion,

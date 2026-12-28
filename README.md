@@ -473,3 +473,44 @@ the server, the cart is an estimate.
 | 11 | 5 rapid + taps | +5 exactly | ✔ (A12) |
 | 12 | Accessible names: Home, odd shelf (3), even shelf (4), cart | 0 unnamed buttons, 0 unlabeled images | ✔ |
 | 13 | Products checksum before/after rows 1–7 | unchanged | ✔ `5a2d19fc…` both |
+
+---
+
+# Week 5 · Accounts with Supabase Auth
+
+## Milestone 16: Signup / sign-in form
+
+- `src/app/signup.tsx` has one screen with a **Create account / Sign in** switch. Signup asks for full name, email,
+  password and confirm password; sign-in asks only for email and password.
+- Inputs are controlled (`value` + `onChangeText`). Passwords use `secureTextEntry`, email uses
+  `keyboardType="email-address"` + `autoCapitalize="none"`, the name uses `words`, and autofill hints are set
+  (`new-password` / `current-password`).
+- The form is wrapped in `KeyboardAvoidingView` + `ScrollView` (`keyboardShouldPersistTaps="handled"`), so the
+  submit button can always be scrolled to.
+- Validation lives in `src/lib/auth-form.ts` (pure, unit-tested):
+
+  | Mode | Valid when |
+  |---|---|
+  | signup | trimmed name ≠ '' · trimmed email looks like `x@y.tld` · password ≥ 8 chars · confirm === password |
+  | sign-in | trimmed email looks valid · password ≠ '' (no confirmation, no length rule) |
+
+  Name and email are trimmed. **The password is never trimmed or changed**, so `'onigiri-88 '` ≠ `'onigiri-88'`.
+- Errors render under each field with `accessibilityRole="alert"`. Switching modes keeps name/email but **clears
+  both passwords, all errors and the notice**.
+- At this checkpoint a valid submit only shows *"Form looks good! Account creation is not connected yet."*. Nothing
+  claims to be signed in.
+- Home has a new **会員 Account** button in the location row → `/signup`. The screen also has its own *Back to the
+  store* link.
+
+| Case (Expo web + `npm test`, 15/15) | Result |
+|---|---|
+| Submit blank signup | 4 field errors ([screenshot](docs/screenshots/a16-blank.png)) |
+| `aiko@campus`, 7-char password, mismatch | email / length / match errors ([screenshot](docs/screenshots/a16-invalid.png)) |
+| Confirm with a trailing space | "Passwords do not match" (password not trimmed) |
+| Valid signup | local notice only, route stays `/signup` ([screenshot](docs/screenshots/a16-valid-local.png)) |
+| Switch to Sign in | no confirm field, password emptied and masked (`type=password`), errors cleared ([screenshot](docs/screenshots/a16-signin-mode.png)) |
+| Sign in with blank password | "Password is required." only |
+| 320 × 568 viewport, all errors shown | submit scrolls fully into view (top 410 / bottom 458 of 568) ([screenshot](docs/screenshots/a16-small-screen.png)) |
+
+*Not yet verified on a physical phone:* the on-screen keyboard. Web has no soft keyboard, so the small-viewport
+check above stands in for it until the device run in A20.
