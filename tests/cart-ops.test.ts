@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, countOf, decrementItem } from '../src/context/cart-ops.ts';
+import { addItem, countOf, decrementItem, formatRupees, totalsOf } from '../src/context/cart-ops.ts';
 import type { Product } from '../src/types/product.ts';
 
 const product = (id: string, name: string, price: number): Product => ({
@@ -49,4 +49,21 @@ test('operations never mutate the previous basket', () => {
   addItem(before, notebook);
   decrementItem(before, '9');
   assert.deepEqual(before, snapshot);
+});
+
+test('A13: two ₹50 notebooks + one ₹30 pen = 3 items, ₹130.00; minus one notebook = 2 items, ₹80.00', () => {
+  let basket = addItem(addItem(addItem([], notebook), notebook), pen);
+  let totals = totalsOf(basket);
+  assert.equal(totals.totalItems, 3);
+  assert.equal(formatRupees(totals.totalAmount), '₹130.00');
+  assert.equal(basket.length, 2, 'two rows, three units');
+
+  basket = decrementItem(basket, '9');
+  totals = totalsOf(basket);
+  assert.equal(totals.totalItems, 2);
+  assert.equal(formatRupees(totals.totalAmount), '₹80.00');
+});
+
+test('A13: empty basket totals are zero', () => {
+  assert.deepEqual(totalsOf([]), { totalItems: 0, totalAmount: 0 });
 });

@@ -374,3 +374,24 @@ the two catalogue tables and no write privilege. RLS shows every shelf and only 
 | ADD → + → − → − on Ramune | `ADD` → `1` → `2` → `1` → `ADD` ([screenshot](docs/screenshots/a12-stepper.png)) |
 | ADD, then 5 taps on + in the same tick | count **6**, badge 6 ([screenshot](docs/screenshots/a12-rapid-taps.png)) |
 | Back → reopen Bottles & Drinks | stepper still shows 6 |
+
+## Milestone 13: Floating cart summary
+
+- `totalsOf(items)` (`src/context/cart-ops.ts`) runs one `reduce` for **totalItems = Σ count** and
+  **totalAmount = Σ price × count**. The provider calls it on every render. There is **no** second `useState`
+  for totals: a stored total would have to be updated by hand in every action and could disagree with the rows.
+- `FloatingCartBar` reads only `useCart()`. It shows `N items`, the amount via `formatRupees` (`₹335.00`) and
+  **View Cart ›**, returns `null` when the basket is empty, and `router.push('/cart')`s.
+- The same component is mounted on **Home** (lifted above the floating web tab bar) and on **category** screens (above
+  the safe-area inset). While it is visible each screen adds `FLOATING_BAR_SPACE` to its bottom padding, so the last
+  card / notice stays reachable.
+- `/cart` is a minimal placeholder that reads the same context. The temporary A11 header badge is removed.
+
+| Case | Result |
+|---|---|
+| `npm test`: 2 × ₹50 + 1 × ₹30 | 3 items, ₹130.00 ✔; minus one notebook → 2 items, ₹80.00 ✔ |
+| Expo web: Ramune ₹120 × 2 + Matcha ₹95 | bar `3 items · ₹335.00` |
+| − Ramune once | `2 items · ₹215.00` ([screenshot](docs/screenshots/a13-bar-category.png)) |
+| Back to Home | same summary, above the tab bar, last section visible ([screenshot](docs/screenshots/a13-bar-home.png)) |
+| View Cart | `/cart` opens with the same totals ([screenshot](docs/screenshots/a13-cart-route.png)); Back keeps the basket |
+| Remove every unit | bar disappears immediately |

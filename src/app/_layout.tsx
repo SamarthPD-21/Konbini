@@ -1,7 +1,6 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
-import CartCountBadge from '@/components/CartCountBadge';
 import KatanaIntro from '@/components/KatanaIntro';
 import { K } from '@/constants/konbini';
 import { CartProvider } from '@/context/CartContext';
@@ -19,10 +18,10 @@ export default function RootLayout() {
             headerTintColor: K.gold,
             headerTitleStyle: { color: K.paper, fontWeight: '800' },
             contentStyle: { backgroundColor: K.washi },
-            headerRight: () => <CartCountBadge />,
-          }}>
+            }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="category/[id]" options={{ title: 'Category' }} />
+          <Stack.Screen name="cart" options={{ title: 'カート · Cart' }} />
         </Stack>
         <KatanaIntro />
       </ThemeProvider>

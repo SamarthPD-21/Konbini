@@ -25,3 +25,17 @@ export function decrementItem(items: CartItem[], productId: string): CartItem[] 
 export function countOf(items: CartItem[], productId: string): number {
   return items.find((item) => item.product.id === productId)?.count ?? 0;
 }
+
+// Totals are always DERIVED from the rows; they are never kept in their own state.
+// Two units of one product = 2 items but 1 row.
+export function totalsOf(items: CartItem[]): { totalItems: number; totalAmount: number } {
+  return items.reduce(
+    (acc, item) => ({
+      totalItems: acc.totalItems + item.count,
+      totalAmount: acc.totalAmount + item.product.price * item.count,
+    }),
+    { totalItems: 0, totalAmount: 0 },
+  );
+}
+
+export const formatRupees = (amount: number) => `₹${amount.toFixed(2)}`;

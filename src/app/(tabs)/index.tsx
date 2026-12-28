@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,11 +14,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import FloatingCartBar, { FLOATING_BAR_SPACE } from '@/components/FloatingCartBar';
 import KatanaSlash from '@/components/KatanaSlash';
 import SakuraPetals from '@/components/SakuraPetals';
 import { K } from '@/constants/konbini';
+import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import { friendlyError, missingConfigMessage, supabase } from '../../../utils/supabase';
+
+// On web the custom tab bar floats over the bottom (~76px); native tabs already inset the screen.
+const TAB_BAR_CLEARANCE = Platform.OS === 'web' ? 84 : 12;
 
 // Shape of a row as it arrives from the database (id is a bigint number).
 type CategoryRow = {
@@ -46,6 +52,7 @@ export default function HomeScreen() {
   const trimmedQuery = searchQuery.trim();
 
   const router = useRouter();
+  const { totalItems } = useCart();
 
   // Live shelves from Supabase. A missing client is reported immediately instead of crashing.
   const [categoryList, setCategoryList] = useState<Category[]>([]);
@@ -185,7 +192,11 @@ export default function HomeScreen() {
       {/* MAIN CONTENT */}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // Reserve room for the floating bar so it never covers the last shelf.
+          totalItems > 0 && { paddingBottom: 120 + FLOATING_BAR_SPACE },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -241,6 +252,7 @@ export default function HomeScreen() {
           </Text>
         </View>
       </ScrollView>
+      <FloatingCartBar bottom={TAB_BAR_CLEARANCE} />
     </SafeAreaView>
   );
 }

@@ -8,11 +8,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import FloatingCartBar, { FLOATING_BAR_SPACE } from '@/components/FloatingCartBar';
 import KatanaSlash from '@/components/KatanaSlash';
 import ProductCard from '@/components/ProductCard';
 import { K } from '@/constants/konbini';
+import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 import { friendlyError, missingConfigMessage, supabase } from '../../../utils/supabase';
@@ -58,6 +60,8 @@ type GridCell = { key: string; product: Product | null };
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { totalItems } = useCart();
 
   // Ids are bigints; anything else cannot exist, so it skips the request and shows "not found".
   const validId = typeof id === 'string' && /^\d+$/.test(id);
@@ -183,7 +187,10 @@ export default function CategoryScreen() {
           </View>
         )}
         columnWrapperStyle={styles.row}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          totalItems > 0 && { paddingBottom: 32 + FLOATING_BAR_SPACE },
+        ]}
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.headerKanji}>{category.kanji}</Text>
@@ -214,6 +221,7 @@ export default function CategoryScreen() {
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
       {body}
+      <FloatingCartBar bottom={12 + insets.bottom} />
     </SafeAreaView>
   );
 }
