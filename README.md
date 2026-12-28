@@ -212,3 +212,33 @@ leave `id`/`created_at` empty). The batch seed's `ON CONFLICT` then skips it, so
 | Q7 | Count per shelf (LEFT JOIN) | 4, 4, 3, 4, 4, **Festival Corner 0** |
 | Q8 | Targeted image update | `UPDATE 1`: only *Matcha Latte Can* now uses `p-matcha-sakura.png` |
 | Q9 | Delete a shelf that has products | rejected by `ON DELETE RESTRICT` |
+
+## Milestone 8: Secure, read-only Data API (`database/permissions.sql`)
+
+| Layer | What it controls | Konbini setting |
+|---|---|---|
+| **Exposure** (Data API settings) | whether the REST API can see a table at all | `public` schema exposed; `category`, `products` toggled on |
+| **Privileges** (`GRANT`) | which *operations* a role may run | `anon` + `authenticated`: `SELECT` only; all `INSERT/UPDATE/DELETE` revoked |
+| **Row policies** (RLS) | which *rows* a permitted operation sees | shelves: `USING (true)`; products: `USING (is_available = true)` |
+
+**Keys:** the app and Postman only ever use the **project URL + publishable key** (`sb_publishable_…`). That key just
+identifies the project; requests made with it run as the `anon` role, so the grants and RLS above are the real
+security boundary. The **database password** and the **secret/service-role key** bypass those rules, so they must
+never ship in a mobile bundle, Postman export or screenshot.
+
+Verified privileges (`has_table_privilege`): `can_read = t`, `can_insert/update/delete = f` for both roles on both tables.
+
+**API tests:** full redacted evidence in [`docs/api-tests.md`](docs/api-tests.md).
+
+| Request (guest key) | Result |
+|---|---|
+| `GET /category` | 200, 6 shelves |
+| `GET /products` | 200, 19 products |
+| `GET /products?category_id=eq.<Study Gear id>` | 200, 3 products |
+| `GET /products?price=lt.100&order=price.asc` | 200, ₹70, ₹80, ₹90, ₹95 |
+| `PATCH /products?id=eq.<id>` `{"price":120}` (no-op) | **401 `42501 permission denied`**; price still 120.00 |
+| `POST /products` | **401 `42501 permission denied`** |
+| product set `is_available = false` | disappears from `GET`; reappears after restore |
+
+Note: an SQL Editor query runs as a privileged role, so it doesn't prove what the public API can do. That's why
+these tests go through the REST API with the guest key.
