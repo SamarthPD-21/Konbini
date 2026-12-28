@@ -9,111 +9,146 @@ which is exactly what a campus essentials store is. The app is a **browsing inte
 **Student:** Samarth Deshpande · 24BCS10331
 
 <p>
-  <img src="docs/screenshots/katana-intro.png" width="180" />
-  <img src="docs/screenshots/katana-split.png" width="180" />
-  <img src="docs/screenshots/home.png" width="180" />
-  <img src="docs/screenshots/category-bento.png" width="180" />
-</p>
-<p>
-  <img src="docs/screenshots/empty-shelf.png" width="180" />
-  <img src="docs/screenshots/not-found.png" width="180" />
-  <img src="docs/screenshots/explore.png" width="180" />
+  <img src="docs/screenshots/a20-home-signed-in.png" width="170" />
+  <img src="docs/screenshots/a20-shelf.png" width="170" />
+  <img src="docs/screenshots/a20-cart.png" width="170" />
+  <img src="docs/screenshots/a20-profile.png" width="170" />
 </p>
 
-## Run
+## Quick start (fresh setup with your own Supabase project)
 
-```bash
-npm install
-npx expo start      # press a (Android), i (iOS) or w (web), or scan the QR code with Expo Go
-```
+1. **Create a Supabase project** (a separate *development* project is best). In **Authentication → Sign In / Providers
+   → Email**, turn **Confirm email off** for the classroom flow, so signups get a session immediately.
+2. **SQL Editor**: run, in order:
+   `database/schema.sql` → `database/seed.sql` → `database/permissions.sql`
+   (optional: `constraint-tests.sql`, `queries.sql`). This gives you 6 shelves and 19 products, read-only for everyone.
+3. **App config**:
+   ```bash
+   git clone https://github.com/SamarthPD-21/Konbini.git && cd Konbini
+   npm install
+   cp .env.example .env
+   # .env  (git-ignored)
+   # EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   # EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...     ← Project Settings → API Keys → publishable key ONLY
+   ```
+4. **Run**: `npx expo start`, then press `a` (Android), `i` (iOS) or `w` (web), or scan the QR code with Expo Go.
+5. **Check**: `npx tsc --noEmit` · `npx expo lint` · `npm test` (unit tests for cart and auth logic).
 
-## Theme
-| | |
-|---|---|
-| Palette | sumi ink `#1A1614`, washi paper `#FBF5EA`, torii vermilion `#C8302C`, lantern gold `#E3B448`, sakura `#F4B6C2` (`src/constants/konbini.ts`) |
-| Shelves | 弁当 Bento & Snacks · 文具 Stationery Shelf · 勉強 Study Gear · 飲物 Bottles & Drinks · 寮 Dorm Essentials · 祭り Festival Corner |
-| Art | Locally bundled illustrations (`assets/images/konbini`) with seigaiha wave pattern and red hanko stamps, so they work offline |
-| Motion | Katana intro that slices the shop sign in half, a katana slash across the home sign (tap the sign to slash again) and on each shelf header, and falling sakura petals. All built with React Native's built-in `Animated` API (no extra library) |
+Never put the database password, a `sb_secret_…` / service-role key or any token in `.env`, code or screenshots. The
+app needs only the URL and the publishable key.
 
-## Navigation flow
+## Architecture
 
 ```text
-Root Stack (src/app/_layout.tsx)  ── KatanaIntro overlay plays once on launch
- ├── (tabs)  NativeTabs (src/app/(tabs)/_layout.tsx)
- │    ├── index    Home: header, search preview, category grid
- │    └── explore  Store guide: hours, how to browse, glossary
- └── category/[id]  one dynamic screen for every shelf
-        Home ─ tap CategoryCard ─▶ router.push({ pathname: '/category/[id]', params: { id } })
-        valid id + products  ─▶ 2-column FlatList of ProductCards
-        valid id, 0 products ─▶ ListEmptyComponent "空 This shelf is empty… for now"
-        unknown id (/category/999) ─▶ "迷子 Category not found" + Back to the store
-        ADD ─▶ Alert "<product> … cart coming soon"
+Root Stack (src/app/_layout.tsx)
+│  CartProvider (one in-memory basket for the whole app; cleared on SIGNED_OUT)
+│  AppState → supabase.auth.start/stopAutoRefresh (native)
+│  KatanaIntro overlay (plays once)
+├── (tabs)  index   Home: live shelves · search preview · 会員 Account → /profile · FloatingCartBar
+│           explore Store guide
+├── category/[id]   live shelf (category + products in parallel) · ADD/−n+ · FloatingCartBar
+├── cart            rows, line totals, remove, clear (confirm) · footer totals
+├── signup          create account / sign in (Supabase Auth)
+└── profile         guard: getSession → getUser → ready | offline | invalid · Sign out
 ```
+
+```mermaid
+flowchart LR
+  Guest((Guest)) --> Home --> Shelf[category/id] --> Cart
+  Home -- Account --> P{profile:<br/>session?}
+  P -- no --> Signup[signup]
+  Signup -- "signUp / signInWithPassword<br/>with session" --> Profile[profile: getUser]
+  Signup -- "user but no session" --> Notice[confirm-email notice]
+  Profile -- Sign out (local) --> Signup
+  Profile -- Back to the store --> Home
+```
+
+**State.** The cart is `CartItem[] = { product, count }` in `CartProvider`. `totalItems` and `totalAmount` are derived
+with `reduce` and never stored. The session lives only inside the Supabase Auth client (AsyncStorage on native,
+localStorage on web); screens ask the SDK and never keep an `isLoggedIn` flag.
+
+**Auth flow.** Signup calls `auth.signUp({ email, password, options.data.full_name })` and sign-in calls
+`signInWithPassword`. Only a response **with a session** opens `/profile`. The profile confirms the user with
+`getUser()` on every focus. Logout calls `signOut({ scope: 'local' })`, which empties the basket and replaces the route
+with `/signup`.
+
+**Database.**
+
+```mermaid
+erDiagram
+  category ||--o{ products : "has (ON DELETE RESTRICT)"
+  category { bigint id PK  text name UK  text image  text kanji }
+  products { bigint id PK  text name  bigint category_id FK  text quantity  numeric price  text image  int stock  bool is_available }
+```
+
+RLS is on for both tables. `anon` and `authenticated` get **SELECT only**. Policies: every shelf is readable, and only
+products with `is_available = true` are readable.
 
 ## Folder tree
 
 ```text
-src/
-  app/
-    _layout.tsx            root Stack + KatanaIntro
-    (tabs)/
-      _layout.tsx          native tabs
-      index.tsx            Home
-      explore.tsx          Store guide
-    category/
-      [id].tsx             dynamic shelf screen (FlatList)
-  components/
-    CategoryCard.tsx       reusable shelf card (onPress callback)
-    ProductCard.tsx        reusable product card (onAdd callback)
-    KatanaIntro.tsx        launch animation: sign sliced in two
-    KatanaSlash.tsx        reusable katana streak overlay
-    SakuraPetals.tsx       looping falling petals
-    app-tabs.tsx           native tab bar (themed)
-    app-tabs.web.tsx       web tab bar (themed)
-  constants/
-    konbini.ts             colour palette
-  data/
-    categories.ts          Category type + 6 shelves
-    products.ts            Product type + 19 products
-    artwork.ts             image key → bundled illustration
+database/   schema.sql · seed.sql · permissions.sql · queries.sql · constraint-tests.sql · postman/
+src/app/    _layout.tsx · (tabs)/index.tsx · (tabs)/explore.tsx · category/[id].tsx · cart.tsx · signup.tsx · profile.tsx
+src/components/  CategoryCard · ProductCard · CartRow · FloatingCartBar · KatanaIntro · KatanaSlash · SakuraPetals · app-tabs
+src/context/     CartContext.tsx (provider + useCart) · cart-ops.ts (pure basket logic)
+src/lib/         auth-form.ts (validation, error text) · profile.ts (display fallbacks)
+src/types/       category.ts · product.ts · cart.ts
+utils/supabase.ts   single client (URL + publishable key, session persistence)
+tests/           cart-ops / auth-form / profile unit tests (npm test)
 ```
 
-## TypeScript models
+## Final test matrix (observed, A20)
 
-```ts
-export type Category = {
-  id: string;
-  name: string;
-  image: string; // key into artwork.ts
-  kanji: string; // shelf label, e.g. '弁当'
-};
+All rows were run against a **local Supabase test project** (Supabase CLI) in **Expo web** at 390×844 and 320×568.
+Details and screenshots are in each milestone section below.
 
-export type Product = {
-  id: string;
-  categoryId: string; // must match a Category.id
-  name: string;
-  price: number;      // rupees; '₹' is added in the UI
-  quantity: string;   // pack size, e.g. '3 pcs'
-  image: string;      // key into artwork.ts
-};
-```
-
-## Test scenarios
-
-| # | Steps | Expected |
+| Area | Case | Observed |
 |---|---|---|
-| 1 | Launch app | Katana intro slices the sign, halves fall away, Home appears; slash crosses the header |
-| 2 | Type `matcha` in search | ✕ button appears, `探索中 · Searching for: matcha` preview shows (no filtering) |
-| 3 | Type only spaces | ✕ shows, preview stays hidden (`trim()`) |
-| 4 | Tap ✕ | Input clears, ✕ and preview disappear |
-| 5 | Tap each of the 6 shelves | Correct shelf opens with matching header title |
-| 6 | Open Study Gear | Exactly 3 items, 2 per row, last card stays half-width |
-| 7 | Tap ADD on "Ramune Marble Soda" | Alert names *Ramune Marble Soda*; no cart counter changes |
-| 8 | Open Festival Corner | Header shows "0 items", empty-shelf message (空) |
-| 9 | Open `/category/999` | "迷子 Category not found" with a different layout from scenario 8 |
-| 10 | Back from any shelf | Returns to Home with tabs visible |
-| 11 | Switch to Explore tab and back | Search text and Home state still intact |
-| 12 | Tap the KONBINI CAMPUS sign | Katana slash replays |
+| Config | `.env` missing | 錯誤 "Supabase is not configured…" on Home / shelves / auth (A9) |
+| Catalogue | live shelves, DB edit shows without a rebuild | ✔ (A9, A10) |
+| Catalogue | valid empty shelf vs `/category/999` vs `/category/abc` | 空 / 迷子 / 迷子, all distinct (A10, A15) |
+| Catalogue | offline / unreachable Supabase | 錯誤 + Try again on Home and shelf (A9, A10, A15) |
+| Permissions | anon **and** authenticated: GET category/products | 200 / 200 |
+| Permissions | anon **and** authenticated: PATCH / POST / DELETE products | **42501** denied; price unchanged (A20) |
+| Basket | 2 shelves, edit in cart: shelf, bar, rows and footer agree | `4 · ₹445.00` → `3 · ₹350.00` (A20) |
+| Basket | DB price change mid-session | cart uses the new price (A15 bug fix) |
+| Auth | invalid credentials | "Wrong email or password.", no navigation (A17) |
+| Auth | signup with no session (confirmation on) | stays on form with a notice; profile not opened (A17) |
+| Auth | duplicate taps while pending | 1 request for 5 taps (A17) |
+| Auth | offline sign-in / profile | network error / 圏外 Retry, recovers (A17, A18) |
+| Session | quit and relaunch | still signed in (A19) |
+| Session | revoked server-side | 期限 "Please sign in again", no private data (A18) |
+| Logout | basket cleared, Back / deep link can't reveal profile | ✔ (A19) |
+| Logout | offline logout | device signed out, honest notice, basket cleared (A19 bug fix) |
+| Isolation | Aiko → logout → Yuki | only Yuki's identity, empty basket (A19) |
+| Flow | guest browse → basket → sign in (basket kept) → profile → store → logout (basket cleared) | ✔ (A20) |
+| UI | 320 px profile rows overlapped | fixed: label keeps its width, value wraps right (A20) |
+| Accessibility | unnamed buttons / unlabeled images on Home, odd + even shelf, cart | 0 / 0 (A15) |
+| Secrets | `.env`, keys, tokens in tracked files or git history | none; only blank `.env.example` (A20) |
+| Checks | `npx tsc --noEmit` · `npx expo lint` · `npm test` | pass · pass · 19/19 |
+| Device | Expo Go on a phone / emulator | **not yet run**: this machine has no AVD and too little free RAM for an emulator. Still to do: run on a phone and record the demo |
+
+## Known limitations
+
+- No checkout, orders or payments (by design). The cart is an **estimate**: in-memory, lost on restart, and prices are
+  not re-validated by a server.
+- AsyncStorage is unencrypted. This classroom session storage is **not** a production security solution.
+- A `−` tap doesn't refresh a product's price; only `ADD/+` with a freshly loaded card does.
+- If the server can't be reached during logout, this device is signed out but the old refresh token isn't revoked
+  remotely; it expires on its own (the user is told).
+- Product images load from GitHub raw URLs. When offline, a 品 / kanji tile is shown instead.
+- The local Supabase CLI gateway accepts any API key; a hosted project rejects a wrong key with 401.
+
+## 60–90 s demo script
+
+1. (0–10 s) Launch: the katana slices the sign, and live shelves load from Supabase.
+2. (10–30 s) Bottles & Drinks: ADD Ramune, + to 2, ADD Matcha. The floating bar shows the total. Then Stationery:
+   ADD Notebook.
+3. (30–45 s) View Cart: − Matcha, ✕ a row, footer total matches the bar. Clear cart → Cancel.
+4. (45–65 s) Account → Sign in (test account) → profile shows that account's name, email and join date. Back to the
+   store: basket still there.
+5. (65–85 s) Account → Sign out: lands on the form, the bar is gone, Back doesn't reveal the profile. Kill and
+   reopen the app to show the guest catalogue still works.
 
 ## Milestones
 
@@ -124,14 +159,34 @@ export type Product = {
 | `assignment-3` | Root Stack + tabs group, dynamic `category/[id]` route, `router.push`, `find`, `?.`/`??` title fallback, not-found screen, Explore guide |
 | `assignment-4` | `Product` data (19 items), reusable `ProductCard` with typed `onAdd`, `filter` by `categoryId`, ADD alert |
 | `assignment-5` | Two-column `FlatList` (`keyExtractor`, `numColumns`, `columnWrapperStyle`, header and empty components), empty Festival shelf, katana animations, README |
+| `assignment-6` | Relational schema (`category`, `products`, FK, CHECK, UNIQUE), RLS on, constraint tests |
+| `assignment-7` | Idempotent seed (6 shelves, 19 products) + SQL query exercises |
+| `assignment-8` | Read-only Data API: grants + RLS policies, Postman collection, API evidence |
+| `assignment-9` | Supabase client from `.env`, live shelves on Home with loading / error / empty states |
+| `assignment-10` | Live shelf screen (parallel queries, stale-result guard), local data removed |
+| `assignment-11` | `CartProvider` + `useCart`, real ADD |
+| `assignment-12` | ADD → `− n +` stepper, `decrementQuantity`, pure cart ops + unit tests |
+| `assignment-13` | Derived totals, `FloatingCartBar`, `/cart` route |
+| `assignment-14` | Cart screen: rows, line totals, remove, clear with confirmation, empty state |
+| `assignment-15` | Stale-price bug fix, regression matrix, cart documentation |
+| `assignment-16` | Signup / sign-in form with validation |
+| `assignment-17` | Supabase Auth signUp / signInWithPassword, session-only navigation |
+| `assignment-18` | Protected profile (getSession → getUser), offline / invalid states |
+| `assignment-19` | Session persistence (AsyncStorage), AppState refresh, logout + basket isolation (bug fix) |
+| `assignment-20` | Integrated flow, permission re-check for both roles, 320 px fix, final README |
 
-## Viva notes
+## A1–A5 checkpoint notes (historical)
+
+The catalogue was local (`src/data/*.ts`) and ADD showed an alert until A10/A11. Theme: sumi ink `#1A1614`, washi
+`#FBF5EA`, vermilion `#C8302C`, gold `#E3B448`, sakura `#F4B6C2` (`src/constants/konbini.ts`). The katana intro, header
+slash and sakura petals use React Native's built-in `Animated` API.
+
+### Viva notes (A1–A5)
 - **Text vs raw text:** React Native only renders strings inside `<Text>`; a bare string in a `<View>` throws.
 - **Controlled input:** `value={searchQuery}` + `onChangeText={setSearchQuery}`, so state is the single source of truth.
 - **find vs filter:** a route id points to *one* category (`find`), but a shelf holds *many* products (`filter`).
 - **renderItem / keyExtractor:** `renderItem` receives `{ item, index }`; `keyExtractor` returns the stable `item.id`.
 - **FlatList over ScrollView + map:** FlatList only renders what is on screen, which matters as the catalogue grows.
-- **ADD is an Alert:** cart state (Context/storage) is outside the two-class syllabus.
 
 ---
 

@@ -290,8 +290,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
   },
-  rowLabel: { color: K.muted, fontWeight: '700' },
-  rowValue: { color: K.ink, fontWeight: '800' },
+  // Label keeps its width; the value takes the rest and wraps right-aligned (no overlap at 320 px).
+  rowLabel: { color: K.muted, fontWeight: '700', flexShrink: 0, marginRight: 12 },
+  rowValue: { color: K.ink, fontWeight: '800', flex: 1, textAlign: 'right' },
   button: {
     marginTop: 20,
     backgroundColor: K.vermilion,
