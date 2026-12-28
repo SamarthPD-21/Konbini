@@ -542,3 +542,30 @@ no-session case it was briefly switched **on** and then back off.
 | Sign in before confirming | "Please confirm your email first, then sign in." |
 | Supabase unreachable | "Network request failed…", button re-enabled, no navigation ([screenshot](docs/screenshots/a17-offline.png)) |
 | Tokens / passwords in dev-server logs, `console.log` in app code | none found (grep for `eyJ…`, `access_token`, test passwords) |
+
+## Milestone 18: Protected profile
+
+- The Home **会員 Account** button now opens `/profile`.
+- `src/app/profile.tsx` is a guard plus a view:
+  1. `getSession()`: if there is no local session → `router.replace('/signup')`. Replace means Back can't return to
+     the profile.
+  2. `getUser()`: asks the **Auth server** to confirm the user (a stored session alone is not proof).
+  3. Exactly one state renders: **checking** (spinner, no details) · **ready** · **network** (圏外 + Retry) ·
+     **invalid** (期限 + Sign In) · **config**. Private fields exist only inside `ready`.
+- The view shows initials, `user_metadata.full_name`, email and *Member since* (`created_at`). Helpers in
+  `src/lib/profile.ts` fall back to *Konbini member*, email-based initials and *Unknown* date. Metadata is used
+  **only for display**, never for permissions (users can edit their own metadata).
+- An `active` flag in the effect cleanup stops updates after unmount. Each result is tagged with its attempt number, so
+  Retry never shows a previous user while loading. Network vs invalid errors are told apart with
+  `isAuthRetryableFetchError`.
+- Client routing is a **UX guard only**. The real data protection is RLS in the database.
+
+| Case (local test project) | Result |
+|---|---|
+| Fresh browser (storage cleared) → Account | `/signup`; a 20 ms watcher saw **no** private UI; Back → Home |
+| Sign in `aiko.a17@konbini.dev` | **Aiko Tanaka**, `aiko.a17@konbini.dev`, initials AT ([screenshot](docs/screenshots/a18-profile.png)) |
+| `/auth/v1` requests failing (simulated offline) | 圏外 "You seem to be offline" + Retry; no name rendered ([screenshot](docs/screenshots/a18-offline.png)) |
+| Connectivity restored → Retry | profile shows Aiko Tanaka |
+| Session revoked server-side (`auth.sessions` row deleted) | 期限 "Please sign in again" + Sign In, no private data ([screenshot](docs/screenshots/a18-invalid-session.png)) |
+| User created with **no** `full_name` | "Konbini member", initials `NO` from email ([screenshot](docs/screenshots/a18-no-metadata.png)) |
+| `npm test` (helpers incl. junk metadata `{evil:true}`) | 19/19 pass |

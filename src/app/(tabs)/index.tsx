@@ -146,7 +146,7 @@ export default function HomeScreen() {
           </View>
           <Pressable
             style={({ pressed }) => [styles.accountButton, pressed && styles.accountPressed]}
-            onPress={() => router.push('/signup')}
+            onPress={() => router.push('/profile')}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Account">
